@@ -4,7 +4,7 @@
   // their git status. Folders with uncommitted changes, or holding the open file, open by themselves
   // until you open or close them; the agent's current files carry a dot. In a workspace, each
   // project is a root folder of its own (projects.svelte.ts), like VS Code's multi-root workspace.
-  import { C, cur, folders, openFile, S, setFolder } from "../lib/state.svelte";
+  import { C, cur, folders, openFile, rootKey, S, setFolder } from "../lib/state.svelte";
   import { fileIcon, SHAPES } from "../lib/fileicons";
   import { many, projects, type Lite } from "../lib/projects.svelte";
 
@@ -49,8 +49,6 @@
     for (const p of changed) { const parts = p.split("/"); for (let i = 1; i < parts.length; i++) out.add(parts.slice(0, i).join("/") + "/"); }
     return out;
   });
-  // A project's root row is open unless you closed it ("@name/" for another one, "@/" for this one).
-  const rootKey = (pre: string) => pre || "@/";
   const openPath = $derived(cur().kind === "file" ? (cur() as { path: string }).path : null);
   const isOpen = (d: Dir) => folders[d.path] ?? (dirty.has(d.path) || (openPath ?? "").startsWith(d.path));
 </script>

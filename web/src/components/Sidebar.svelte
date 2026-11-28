@@ -7,21 +7,22 @@
   import Grip, { savedWidth } from "./Grip.svelte";
   import IconButton from "./ui/IconButton.svelte";
   import Tab from "./ui/Tab.svelte";
-  import { collapseAll, folders, M, S, store, ui, type Side } from "../lib/state.svelte";
+  import { collapseAll, folders, M, rootKey, S, store, ui, type Side } from "../lib/state.svelte";
   import { many, projects } from "../lib/projects.svelte";
 
   $effect(() => store.set("cockpit-tab", ui.side));
 
   // Its width: drag the right edge (kept between visits), double-click the edge for the default.
   let width = $state(savedWidth("cockpit-side-width", 280));
-  // Every folder in the tree, folded by the ⌃ button over the tree (shown on hover) or a click on the files tab while on it.
+  // Every folder in the tree (a workspace's project rows too), folded by the ⌃ button over the tree (shown on hover) or a click on the files tab while on it.
+  const roots = many ? projects.map((x) => rootKey(x.prefix)) : [];
   const dirs = $derived.by(() => {
-    const out = new Set<string>();
+    const out = new Set<string>(roots);
     for (const x of projects) for (const f of x.L.files) { const parts = (x.prefix + f).split("/"); for (let i = 1; i < parts.length; i++) out.add(parts.slice(0, i).join("/") + "/"); }
     return [...out];
   });
   // The fold button says when there's nothing left to fold, and its chevrons close up when it folds.
-  const anyOpen = $derived(dirs.some((d) => folders[d]));
+  const anyOpen = $derived(roots.some((d) => folders[d] ?? true) || dirs.some((d) => folders[d]));
   let folding = $state(false);
   const foldAll = () => { if (anyOpen) folding = true; collapseAll(dirs); };
   const gr = $derived(M.guardrails);

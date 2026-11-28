@@ -322,7 +322,10 @@ try { folderSaved = JSON.parse(store.get("cockpit-folders-" + S.project, "{}"));
 export const folders: Record<string, boolean> = $state(folderSaved);
 const saveFolders = () => store.set("cockpit-folders-" + S.project, JSON.stringify(folders));
 export function setFolder(dir: string, open: boolean) { folders[dir] = open; saveFolders(); }
+// In a workspace, each project's root row: "@name/" for another one, "@/" for this one; open unless you closed it.
+export const rootKey = (prefix: string) => prefix || "@/";
 export function revealFile(path: string) {
+  if (!S.workspace?.projects.some((p) => !p.here && path.startsWith(`@${p.name}/`))) folders[rootKey("")] = true;
   const parts = path.split("/");
   for (let i = 1; i < parts.length; i++) folders[parts.slice(0, i).join("/") + "/"] = true;
   saveFolders();
