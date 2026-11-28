@@ -104,7 +104,16 @@ body:has(.sgrip.dragging){cursor:col-resize;user-select:none}
 .cmenu button:hover:not(:disabled){background:var(--sel)}.cmenu button:disabled{color:var(--muted);cursor:default}
 .cmenu .cl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmenu .ch{flex:none;color:var(--muted);font-size:var(--fs-s);font-family:var(--mono)}
 .cmenu .csep{height:1px;margin:4px 6px;background:var(--line)}
-.gsw{margin:4px 10px}
+/* a switch's outcome over the history: a refusal (tinted, naming the files in the way) or a note */
+.gswn{margin:0 8px 6px;padding:6px 6px 6px 10px;border-radius:var(--r-l);background:var(--btn);font-size:var(--fs-s);line-height:1.45}
+.gswn.bad{background:color-mix(in oklab,var(--bad) 10%,transparent);color:var(--fg)}
+.gswt{display:flex;align-items:flex-start;gap:6px}.gswt span{flex:1;min-width:0;padding-top:1px}
+button.gswx{display:grid;place-items:center;flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted)}
+button.gswx:hover{color:var(--fg);background:var(--btn-hover)}
+button.gswx svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+button.gitfile.gswf{display:flex;align-items:baseline;gap:6px;padding:1px 0;margin-top:2px;border-radius:var(--r-s)}
+.gswf .gname{flex:none}.gswf .gdir{color:var(--muted);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;min-width:0}
+button.gitfile.gswf:hover{background:none}button.gitfile.gswf:hover .gname{text-decoration:underline}
 .grow-row .msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .grow-row .sha{color:var(--muted);margin-right:6px}
 .ref{font-size:var(--fs-xs);border-radius:var(--r-xs);padding:0 4px;margin-right:4px;border:1px solid var(--accent);color:var(--accent)}
@@ -759,9 +768,12 @@ button.lrow:hover{background:var(--btn)}
 .gcard.gbranch{border:0;background:none;padding:6px 10px 8px;margin:0}
 /* git history: a row with a branch to switch to shows a "checkout" button on hover, over its right end */
 .grow-wrap{position:relative}
-button.gco{position:absolute;right:4px;top:50%;transform:translateY(-50%);z-index:1;display:none;align-items:center;gap:4px;height:var(--ctl-xs);padding:0 7px;border:0;border-radius:var(--r-m);color:var(--muted);font-size:var(--fs-xs)}
+button.gco{position:absolute;right:4px;top:50%;transform:translateY(-50%);z-index:1;display:none;align-items:center;gap:4px;height:var(--ctl-xs);padding:0 7px;border:0;border-radius:var(--r-m);color:var(--fg);font-size:var(--fs-xs)}
 button.gco svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-.grow-wrap:hover button.gco{display:flex}button.gco:hover{color:var(--accent)}
+.grow-wrap:hover button.gco{display:flex}button.gco:hover{color:var(--accent);background:var(--btn-hover)}
+/* quiet like a row's stage button: no card of its own, so the hovered row's subject ends before it */
+button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-right:82px}
+.grow-wrap:hover .grow-row:not(.sel){background:var(--btn)}
 /* the review card: one line under the branch's PR line (what it reviews, and the way out) */
 .review .rhead .rwhat{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:var(--fs-s)}
 .review .rhead button.rend{flex:none;margin-left:auto;padding:1px 8px;font-size:var(--fs-s)}

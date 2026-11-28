@@ -189,11 +189,11 @@
   // ---- right-click on a commit: switch to one of its branches, or to the commit itself ----
   type MenuItem = { label: string; hint?: string; off?: boolean; run: () => void } | null; // null: a separator
   let menu = $state<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  let swErr = $state(""), swNote = $state("");
+  let swErr = $state(""), swNote = $state(""), swFiles = $state<string[]>([]);
   async function switchTo(body: { ref?: string; sha?: string }) {
-    menu = null; swErr = ""; swNote = "";
+    menu = null; swErr = ""; swNote = ""; swFiles = [];
     const r = await api.post(B + "api/git/switch", body).catch((e) => ({ error: String(e) }));
-    if (r?.error) swErr = r.error; else swNote = r?.note ?? "";
+    if (r?.error) { swErr = r.error; swFiles = r.files ?? []; } else swNote = r?.note ?? "";
   }
   // A commit's branches: the local ones, and the remote ones with no local one of the same name.
   function branchesOf(c: Commit) {
@@ -438,13 +438,22 @@
   {/if}
 
   {@render head("history", 0)}
+    <!-- a switch git refused, or what a switch did: over the history, where it was asked -->
+    {#if swErr || swNote}
+      <div class="gswn" class:bad={!!swErr} role={swErr ? "alert" : "status"}>
+        <div class="gswt"><span>{swErr || swNote}</span>
+          <button class="gswx" title="Dismiss" aria-label="Dismiss" onclick={() => { swErr = ""; swNote = ""; swFiles = []; }}>
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button></div>
+        {#each swFiles as f (f)}<button class="gitfile gswf" onclick={() => openDiff(pre + f, false)} title="Changes in {f}"><span class="gname">{nameOf(f)}</span><span class="gdir">{dirOf(f)}</span></button>{/each}
+      </div>
+    {/if}
     <div class="graph gsec">
       {#if !commits}<div class="gempty">loading…</div>{/if}
       {#each rows as r (r.c.hash)}
         {@const rf = refsOf(r.c.refs)}
         {@const sw = switchable(r.c)}
         <div class="grow-wrap">
-        {#if sw.length}<button class="gco raised" title={sw.length === 1 ? `Switch to ${sw[0]}` : `Switch to one of ${sw.join(", ")}`} aria-label="Switch branch" onclick={(e) => checkoutRow(e, r.c)}>
+        {#if sw.length}<button class="gco" title={sw.length === 1 ? `Switch to ${sw[0]}` : `Switch to one of ${sw.join(", ")}`} aria-label="Switch branch" onclick={(e) => checkoutRow(e, r.c)}>
           <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M5 3v10M5 9c0-2 6-1 6-4.5M5 3.2a1.2 1.2 0 1 0 0 .1M11 4.3a1.2 1.2 0 1 0 0 .1M5 12.8a1.2 1.2 0 1 0 0 .1" /></svg>checkout</button>{/if}
         <button class="grow-row" class:sel={selSha === r.c.sha} onpointerenter={() => soonCommit(r.c.sha)} onclick={() => commitOf(r.c.sha)} oncontextmenu={(e) => openMenu(e, r.c)} title={r.c.sha + "  " + r.c.subject + "\n" + r.c.author + " · " + new Date(r.c.date).toLocaleString() + (r.c.refs.length ? "\n" + r.c.refs.join(", ") : "")}>
           {@html graphSvg(r, widthOf(r))}
@@ -455,7 +464,6 @@
         </div>
       {/each}
     </div>
-    {#if swErr}<pre class="err gsw">{swErr}</pre>{:else if swNote}<div class="gmuted gsw">{swNote}</div>{/if}
 </div>
 
 {#if menu}

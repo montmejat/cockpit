@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGit, parseChangedLines, parseGraph, parseHunks, parseNumstat, parseStatus } from "../src/git.ts";
+import { createGit, parseChangedLines, parseGraph, overwritten, parseHunks, parseNumstat, parseStatus } from "../src/git.ts";
 
 test("status: staged, unstaged, untracked; a rename's source path is skipped", () => {
   const z = ["M  a.ts", " M b.ts", "?? new.ts", "R  moved.ts", "old.ts", "MM c.ts", ""].join("\0");
@@ -83,4 +83,18 @@ test("stage, commit, discard and their refusals, in a real repo", async (t) => {
   await assert.rejects(git.switchTo({ sha: "--orphan" }), /not a commit/);
   await assert.rejects(git.switchTo({ ref: "nowhere" }), /no branch nowhere/);
   await assert.rejects(git.commitPatch("HEAD; rm"), /bad sha/);
+
+  // a switch git refuses over uncommitted files: a sentence and the files, not git's text
+  sh("switch", "-q", "-c", "other"); writeFileSync(join(dir, "a.txt"), "other\n"); sh("commit", "-qam", "other");
+  sh("switch", "-q", "main"); writeFileSync(join(dir, "a.txt"), "mine\n");
+  assert.deepEqual(await git.switchTo({ ref: "other" }), { error: "Can't switch to other: 1 uncommitted file would be overwritten. Commit or stash it first.", files: ["a.txt"] });
+  assert.equal((await git.head()).branch, "main");
+});
+
+test("overwritten: the files git names when a switch would overwrite them", () => {
+  const err = "error: Your local changes to the following files would be overwritten by checkout:\n\t.cockpit/project.json\n\tdocs/ethercat.md\nPlease commit your changes or stash them before you switch branches.\nAborting\n";
+  assert.deepEqual(overwritten(err), [".cockpit/project.json", "docs/ethercat.md"]);
+  const untracked = "error: The following untracked working tree files would be overwritten by checkout:\n\tnew.txt\nPlease move or remove them before you switch branches.\nAborting";
+  assert.deepEqual(overwritten(untracked), ["new.txt"]);
+  assert.deepEqual(overwritten("fatal: invalid reference: nope"), []);
 });

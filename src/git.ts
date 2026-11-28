@@ -82,7 +82,7 @@ export function createGit(root: string) {
   // Git that must work (staging, committing): fails with git's own message.
   const run = (args: string[], input?: string) => new Promise<string>((done, fail) => {
     const c = execFile("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 }, (e, out, err) =>
-      e ? fail(new Error(String(err || out || e.message).trim().split("\n").slice(-6).join("\n"))) : done(String(out).trimEnd()));
+      e ? fail(Object.assign(new Error(String(err || out || e.message).trim().split("\n").slice(-6).join("\n")), { stderr: String(err ?? "") })) : done(String(out).trimEnd()));
     c.stdin?.end(input);
   });
 
@@ -146,23 +146,29 @@ export function createGit(root: string) {
   // Switching from the history's right-click menu: to a branch (a remote one gets a local branch
   // tracking it), or to a commit, detached. Only refs git lists; git itself refuses when local
   // changes would be overwritten.
+  // When git refuses because uncommitted files would be overwritten, the answer names them (`files`)
+  // in a sentence of its own instead of git's text.
+  const switching = (args: string[], to: string) => run(args).then(() => null, (e: Error & { stderr?: string }) => {
+    const files = overwritten(e.stderr ?? "");
+    if (!files.length) throw e;
+    const n = files.length === 1 ? "1 uncommitted file" : `${files.length} uncommitted files`;
+    return { error: `Can't switch to ${to}: ${n} would be overwritten. Commit or stash ${files.length === 1 ? "it" : "them"} first.`, files };
+  });
   async function switchTo({ ref, sha }: { ref?: unknown; sha?: unknown }) {
     if (typeof sha === "string") {
       if (!SHA.test(sha)) throw new Error("not a commit");
-      await run(["switch", "-q", "--detach", sha]);
-      return {};
+      return (await switching(["switch", "-q", "--detach", sha], sha.slice(0, 8))) ?? {};
     }
     if (typeof ref !== "string") throw new Error("expected a branch");
     const [local, remote] = (await Promise.all([
       read("for-each-ref", "--format=%(refname:short)", "refs/heads"),
       read("for-each-ref", "--format=%(refname:short)", "refs/remotes"),
     ])).map((o) => o.split("\n"));
-    if (local.includes(ref)) { await run(["switch", "-q", ref]); return {}; }
+    if (local.includes(ref)) return (await switching(["switch", "-q", ref], ref)) ?? {};
     if (!remote.includes(ref) || !ref.includes("/")) throw new Error(`no branch ${ref}`);
     const name = ref.slice(ref.indexOf("/") + 1);
     if (local.includes(name)) throw new Error(`a local ${name} exists already, at another commit: switch to it, then pull`);
-    await run(["switch", "-q", "-c", name, "--track", ref]);
-    return { note: `new local branch ${name}, tracking ${ref}` };
+    return (await switching(["switch", "-q", "-c", name, "--track", ref], ref)) ?? { note: `new local branch ${name}, tracking ${ref}` };
   }
 
   async function commit(message: unknown) {
@@ -202,3 +208,16 @@ export function createGit(root: string) {
 }
 
 export type Git = ReturnType<typeof createGit>;
+
+// The files git lists under "...would be overwritten by checkout:" (tracked or untracked), one per
+// indented line; none when the error is another one (or git speaks another language).
+export function overwritten(stderr: string): string[] {
+  const out: string[] = [];
+  let inList = false;
+  for (const line of stderr.split("\n")) {
+    if (/would be overwritten by/.test(line)) { inList = true; continue; }
+    if (inList && /^\s+\S/.test(line)) out.push(line.trim());
+    else inList = false;
+  }
+  return out;
+}
