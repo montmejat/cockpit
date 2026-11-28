@@ -45,7 +45,7 @@
 <span class="menu" bind:this={root}>
   <button type="button" class="mtrig" class:on={open} bind:this={trig} title={label} aria-haspopup="listbox" aria-expanded={open}
     onclick={() => (open ? close(false) : show())} onkeydown={trigKeys}>
-    <span class="mpick">{text(value)}</span>{#if dot && options.some((o) => o !== value && dot(o))}<span class="mdot"></span>{/if}<span class="chev" aria-hidden="true">▾</span>
+    <span class="mpick">{text(value)}</span><span class="chev" aria-hidden="true">▾</span>{#if dot && options.some((o) => o !== value && dot(o))}<span class="mdot"></span>{/if}
   </button>
   {#if open}
     <div class="pop mlist" class:up class:floating style={at} bind:this={list} role="listbox" tabindex="-1" aria-label={label} onkeydown={listKeys}>

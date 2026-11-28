@@ -250,7 +250,7 @@ a.chip:hover{border-color:var(--accent);color:var(--accent)}.chip.chg{border-col
 .mhead :is(.mtrig,.mlist button){text-transform:none}
 .mhead .ibtn{flex:none}
 .mcy{flex:1;min-height:0}
-.mfoot{font-size:var(--fs-s);color:var(--muted);padding:3px 8px 5px;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mfoot{flex:none;box-sizing:border-box;height:26px;line-height:18px;font-size:var(--fs-s);color:var(--muted);padding:3px 8px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip.on{border-color:var(--accent);color:var(--accent)}
 .pname{font-size:var(--fs-m)}
 p.q{color:var(--muted);font-size:var(--fs-m);margin:0 0 6px}
