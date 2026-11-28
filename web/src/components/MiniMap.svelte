@@ -1,9 +1,12 @@
 <script lang="ts">
   // A small diagram floats over the code in file tabs: boxes with code in this file are outlined,
   // the ones whose code is on screen light up as you scroll. Hover a box to see its lines, click it
-  // to go there. Drag the title bar to move it, the corner to resize it; both are remembered.
-  import { onMount } from "svelte";
+  // to go there. Drag the top bar to move it, the corner to resize it; both are remembered.
+  // It stays inside the pane.
+  import { onMount, tick } from "svelte";
   import type { Core } from "cytoscape";
+  import IconButton from "./ui/IconButton.svelte";
+  import Menu from "./ui/Menu.svelte";
   import { buildCy, fitCapped, resizeNow, restyle, syncCy } from "../lib/diagram";
   import { C, filesOfNode, fromMapFile, M, mapFile, nameOf, openFile, store, tldr, where } from "../lib/state.svelte";
   import type { Diagram, DiagramNode } from "../lib/types";
@@ -13,7 +16,7 @@
   let el: HTMLElement, mcy: HTMLElement;
   let cy: Core | null = null;
   let folded = $state(false);
-  let foot = $state("hover a box to see its lines");
+  let foot = $state("");
   let chosen: Record<string, string> = $state({}); // which diagram, per file, when several fit
 
   // The file as the map's project names it: none when it is another project's (a workspace).
@@ -24,17 +27,50 @@
   // The lines a box covers in this file; a whole-module link covers the file but isn't "on screen".
   const ranges = (n: DiagramNode) => (n.anchors ?? []).map(where).filter((w) => w && w.file === raw && w.line).map((w) => [w!.line!, w!.end ?? w!.line!] as [number, number]);
 
+  // Where you put it, in the pane; null until you move or resize it (the corner, from the CSS). It is
+  // drawn inside the pane whatever its size then: a smaller pane (the terminal opening) moves and
+  // shrinks it, and it comes back when there's room again.
+  type Box = { left: number; top: number; width: number; height: number };
+  let want: Box | null = null;
+  let drawn: { w: number; h: number } | null = null; // its size as last placed; null while hidden
+  const clamp = (v: number, hi: number) => Math.max(0, Math.min(v, hi));
+  const pane = () => el.parentElement!;
+  const size = () => ({ w: el.offsetWidth, h: el.offsetHeight });
+  function place() {
+    const p = pane();
+    if (want && p.clientWidth && p.clientHeight) {
+      const w = Math.min(want.width, p.clientWidth), h = folded ? el.offsetHeight : Math.min(want.height, p.clientHeight);
+      const left = clamp(want.left, p.clientWidth - w), top = clamp(want.top, p.clientHeight - h);
+      // the corner can't be pulled past the pane's edges either
+      Object.assign(el.style, { left: left + "px", top: top + "px", width: w + "px", right: "auto", bottom: "auto",
+        maxWidth: p.clientWidth - left + "px", maxHeight: p.clientHeight - top + "px" });
+      if (!folded) el.style.height = h + "px";
+    }
+    drawn = el.offsetWidth ? size() : null;
+  }
   onMount(() => {
-    try { const g = JSON.parse(store.get("cockpit-mini", "null")); if (g) Object.assign(el.style, { left: g.left + "px", top: g.top + "px", width: g.width + "px", height: g.height + "px", right: "auto", bottom: "auto" }); } catch {}
+    try { want = JSON.parse(store.get("cockpit-mini", "null")); } catch {}
+    place();
     let t: ReturnType<typeof setTimeout>;
-    const ro = new ResizeObserver(() => { if (!cy) return; resizeNow(cy); clearTimeout(t); t = setTimeout(() => { if (cy) fitCapped(cy, 16); keep(); }, 120); });
-    ro.observe(el);
+    const ro = new ResizeObserver((es) => {
+      const { w, h } = size();
+      if (!w) { drawn = null; return; }
+      if (!drawn || es.some((e) => e.target !== el)) place();
+      else if (!folded && (w !== drawn.w || h !== drawn.h)) {
+        // you pulled the corner
+        want = { left: el.offsetLeft, top: el.offsetTop, width: w, height: h };
+        drawn = { w, h };
+        keep();
+      }
+      if (!cy) return;
+      resizeNow(cy);
+      clearTimeout(t); t = setTimeout(() => { if (cy && !folded) fitCapped(cy, 16); }, 120);
+    });
+    ro.observe(el); ro.observe(pane());
     return () => { ro.disconnect(); cy?.destroy(); cy = null; };
   });
-  const keep = () => {
-    const r = el.getBoundingClientRect(), p = (el.offsetParent as HTMLElement).getBoundingClientRect();
-    store.set("cockpit-mini", JSON.stringify({ left: r.left - p.left, top: r.top - p.top, width: r.width, height: r.height }));
-  };
+  const keep = () => store.set("cockpit-mini", JSON.stringify(want));
+  async function fold() { folded = !folded; await tick(); place(); }
 
   $effect(() => {
     const dd = d;
@@ -84,15 +120,15 @@
       was.removeClass("here");
       if (h) cy.getElementById(h.id).addClass("here");
     }
-    if (!hovering) foot = h ? `line ${cursor} · ${h.label}: ${tldr(h, h.explain)}` : "hover a box to see its lines";
+    if (!hovering) foot = h ? `line ${cursor} · ${h.label}: ${tldr(h, h.explain)}` : "";
   });
-  // Other diagrams with a box at this line get a dot on their tab.
+  // Other diagrams with a box at this line get a dot in the list, and the list's button one.
   const elsewhere = $derived(new Set(ds.filter((x) => x.id !== d?.id && hereIn(x, cursor)).map((x) => x.id)));
 
   function wire(cy: Core) {
     const node = (id: string) => d?.nodes.find((m) => m.id === id);
     cy.on("mouseover", "node", (e) => { const n = node(e.target.id()); if (!n) return; hovering = true; foot = n.label + ": " + tldr(n, n.explain); onlines(ranges(n)); });
-    cy.on("mouseout", "node", () => { hovering = false; const h = here_; foot = h ? `line ${cursor} · ${h.label}: ${tldr(h, h.explain)}` : "hover a box to see its lines"; onlines([]); });
+    cy.on("mouseout", "node", () => { hovering = false; const h = here_; foot = h ? `line ${cursor} · ${h.label}: ${tldr(h, h.explain)}` : ""; onlines([]); });
     cy.on("tap", "node", (e) => {
       const n = node(e.target.id());
       if (!n) return;
@@ -104,27 +140,33 @@
   }
 
   function drag(e: PointerEvent) {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if ((e.target as HTMLElement).closest("button, .menu")) return;
     // No text selection while dragging: the pointer crosses the code underneath.
     e.preventDefault();
     document.body.style.userSelect = "none";
     getSelection()?.removeAllRanges();
-    const r = el.getBoundingClientRect(), p = (el.offsetParent as HTMLElement).getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const r = el.getBoundingClientRect(), p = pane().getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    const { width, height } = want ?? r;
     const move = (ev: PointerEvent) => {
-      el.style.left = Math.max(0, Math.min(p.width - 80, ev.clientX - p.left - dx)) + "px";
-      el.style.top = Math.max(0, Math.min(p.height - 30, ev.clientY - p.top - dy)) + "px";
-      el.style.right = "auto"; el.style.bottom = "auto";
+      // what you put is what is drawn: dragging past an edge and back doesn't lag
+      want = { left: clamp(ev.clientX - p.left - dx, p.width - r.width), top: clamp(ev.clientY - p.top - dy, p.height - r.height), width, height };
+      place();
     };
-    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.style.userSelect = ""; keep(); cy?.resize(); };
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); document.body.style.userSelect = ""; if (want) keep(); cy?.resize(); };
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   }
 </script>
 
 <div id="mini" bind:this={el} class:collapsed={folded} hidden={!d}>
   <div class="mhead" onpointerdown={drag} role="presentation">
-    <span class="mtitle" title={d?.question}>{nameOf(d)}</span>
-    {#if ds.length > 1}<span class="mtabs">{#each ds as x (x.id)}<button class:on={x.id === d?.id} class:has={elsewhere.has(x.id)} title={x.question + (elsewhere.has(x.id) ? " (has a box at this line)" : "")} onclick={() => (chosen[path] = x.id)}>{nameOf(x)}</button>{/each}</span>{/if}
-    <button class="mclose" title="Fold or unfold" onclick={() => (folded = !folded)}>{folded ? "+" : "–"}</button>
+    <!-- which diagram: its name, and a list of the others with a box in this file -->
+    {#if d && ds.length > 1}
+      <Menu floating value={d.id} options={ds.map((x) => x.id)} label={d.question} onpick={(id) => (chosen[path] = id)}
+        text={(id) => nameOf({ id })} dot={(id) => elsewhere.has(id)}
+        tip={(id) => ds.find((x) => x.id === id)?.question + (elsewhere.has(id) ? " (has a box at this line)" : "")} />
+    {:else}<span class="mtitle" title={d?.question}>{nameOf(d)}</span>{/if}
+    <span class="grow"></span>
+    <IconButton label={folded ? "Unfold" : "Fold"} onclick={fold}><path d={folded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} /></IconButton>
   </div>
   <div class="mcy" bind:this={mcy}></div>
   <div class="mfoot">{foot}</div>

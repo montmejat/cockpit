@@ -3,13 +3,25 @@
   // you rarely change, so they don't take a toolbar's room. Closes on a pick, a click outside, Escape.
   // From the keyboard: j / ↓ or Enter on the trigger opens it on the current choice, j k (or ↓ ↑),
   // Home End move, Enter picks, Escape or Tab closes (Escape back to the trigger).
+  // `floating` draws the list over the page rather than in its place, for a trigger inside something
+  // that clips (a panel with hidden overflow). `text`, `tip` and `dot` say how an option shows; the
+  // trigger has a dot when another option than the current one does.
   import { tick } from "svelte";
-  let { value, options, label, onpick, up = false }: { value: T; options: readonly T[]; label: string; onpick: (v: T) => void; up?: boolean } = $props();
+  let { value, options, label, onpick, up = false, floating = false, text = (o) => o, tip, dot }: {
+    value: T; options: readonly T[]; label: string; onpick: (v: T) => void; up?: boolean; floating?: boolean;
+    text?: (o: T) => string; tip?: (o: T) => string; dot?: (o: T) => boolean;
+  } = $props();
+  let at = $state("");
   let open = $state(false), root: HTMLElement, trig: HTMLButtonElement, list: HTMLElement | undefined = $state();
   const outside = (e: PointerEvent) => { if (open && !root?.contains(e.target as Node)) open = false; };
   const items = () => [...(list?.querySelectorAll<HTMLButtonElement>("[role=option]") ?? [])];
   async function show() {
     open = true;
+    if (floating) {
+      // under the trigger, or over it when there's more room there
+      const r = trig.getBoundingClientRect(), below = innerHeight - r.bottom, over = below < 220 && r.top > below;
+      at = `left:${Math.max(8, Math.min(r.left, innerWidth - 248))}px;` + (over ? `top:auto;bottom:${innerHeight - r.top + 4}px;max-height:${r.top - 16}px` : `top:${r.bottom + 4}px;max-height:${below - 16}px`);
+    }
     await tick();
     (items().find((b) => b.classList.contains("on")) ?? items()[0])?.focus();
   }
@@ -33,12 +45,12 @@
 <span class="menu" bind:this={root}>
   <button type="button" class="mtrig" class:on={open} bind:this={trig} title={label} aria-haspopup="listbox" aria-expanded={open}
     onclick={() => (open ? close(false) : show())} onkeydown={trigKeys}>
-    {value}<span class="chev" aria-hidden="true">▾</span>
+    <span class="mpick">{text(value)}</span>{#if dot && options.some((o) => o !== value && dot(o))}<span class="mdot"></span>{/if}<span class="chev" aria-hidden="true">▾</span>
   </button>
   {#if open}
-    <div class="pop mlist" class:up bind:this={list} role="listbox" tabindex="-1" aria-label={label} onkeydown={listKeys}>
+    <div class="pop mlist" class:up class:floating style={at} bind:this={list} role="listbox" tabindex="-1" aria-label={label} onkeydown={listKeys}>
       {#each options as o}
-        <button type="button" role="option" aria-selected={o === value} class:on={o === value} onclick={() => { close(); if (o !== value) onpick(o); }}>{o}</button>
+        <button type="button" role="option" aria-selected={o === value} class:on={o === value} title={tip?.(o)} onclick={() => { close(); if (o !== value) onpick(o); }}>{text(o)}{#if dot?.(o)}<span class="mdot"></span>{/if}</button>
       {/each}
     </div>
   {/if}
