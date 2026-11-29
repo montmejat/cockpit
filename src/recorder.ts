@@ -35,6 +35,7 @@ export interface HookInput {
   prompt?: string;
   tool_name?: string;
   tool_input?: any;
+  tool_use_id?: string;
   stop_hook_active?: boolean;
 }
 
@@ -52,7 +53,7 @@ export function turnStart(input: HookInput) {
   const open = currentTurn(project, session);
   if (open?.status === "running") closeTurn(open, snap, lineCount(open.transcript));
   const now = new Date();
-  const id = "t" + now.toISOString().replace(/[-:T]/g, "").slice(0, 14).replace(/(\d{8})/, "$1-");
+  const id = "t" + now.toISOString().replace(/[-:T]/g, "").slice(0, 14).replace(/(\d{8})/, "$1-") + "-" + String(now.getMilliseconds()).padStart(3, "0"); // two agents may start in the same second
   const t: Turn = {
     id,
     project,

@@ -1,18 +1,20 @@
 <script lang="ts">
   // The chat panes, stacked top to bottom (one by default; "split" adds one below). The server
-  // (src/chat.ts) decides which conversation each pane shows; this follows its one event stream
-  // and hands each pane what is meant for it. With several, the line between two drags to resize
-  // them and a pane's bar drags it up or down; both are kept (here, in the page's storage).
+  // (src/chat.ts) decides which conversations each pane has tabs for; this follows its one event
+  // stream and hands each pane what is meant for it. With several, the handle between two drags to
+  // resize them (double-click: the same height again) and a pane's bar drags it up or down; both are
+  // kept (here, in the page's storage). In the desktop app, an agent that finishes or needs you while
+  // you're in another window says so in a notification.
   import { onMount } from "svelte";
-  import { chatFocus, store } from "../lib/state.svelte";
-  import type { ChatAgent } from "../lib/types";
+  import { chatFocus, S, store } from "../lib/state.svelte";
+  import type { ChatAgent, ChatTabs } from "../lib/types";
   import Chat from "./Chat.svelte";
 
   let { hidden, onactivity }: { hidden: boolean; onactivity: (ask: boolean) => void } = $props();
 
   type Ev = { type: string; pane?: number; [k: string]: any };
   let ids = $state<number[]>([]);
-  let agents = $state<ChatAgent[]>([]);
+  let agents = $state<ChatAgent[]>([]), tabs = $state<ChatTabs>([]);
   // Each pane's latest whole conversation, for a pane that mounts after it came; and its listener.
   const snaps = new Map<number, Ev>();
   const subs = new Map<number, (e: Ev) => void>();
@@ -33,7 +35,8 @@
   let weights = $state<Record<number, number>>(load("cockpit-chat-weights", {}));
   const rank = (id: number) => { const i = order.indexOf(id); return i < 0 ? 1e6 + id : i; };
   const shown = $derived([...ids].sort((a, b) => rank(a) - rank(b)));
-  const MIN = 120;
+  const MIN = 170, COMPACT = 280; // the least a pane can be; below COMPACT it saves room (Chat.svelte)
+  let heights = $state<Record<number, number>>({});
   let box: HTMLElement;
   const paneEl = (id: number) => box.querySelector<HTMLElement>(`[data-cpane="${id}"]`)!;
   function follow(move: (e: PointerEvent) => void, done: (e: PointerEvent) => void) {
@@ -52,11 +55,17 @@
       weights = { ...weights, [a]: (w * h) / (ha + hb), [b]: (w * (ha + hb - h)) / (ha + hb) };
     }, () => store.set("cockpit-chat-weights", JSON.stringify(weights)));
   }
+  // Double-click on it: the two share their height equally.
+  function even(i: number) {
+    const a = shown[i - 1], b = shown[i], w = ((weights[a] ?? 1) + (weights[b] ?? 1)) / 2;
+    weights = { ...weights, [a]: w, [b]: w };
+    store.set("cockpit-chat-weights", JSON.stringify(weights));
+  }
   // A pane's bar (not its buttons' clicks): past a few pixels it drags, and drops between the others.
   let drag = $state<{ id: number; at: number; y: number } | null>(null);
   function grab(e: PointerEvent, id: number) {
     const t = e.target as HTMLElement;
-    if (shown.length < 2 || e.button !== 0 || !t.closest(".ctools") || t.closest(".ibtn")) return;
+    if (shown.length < 2 || e.button !== 0 || !t.closest(".ctools") || t.closest(".ibtn, .seg")) return;
     const y0 = e.clientY;
     follow((ev) => {
       if (!drag && Math.abs(ev.clientY - y0) < 5) return;
@@ -82,19 +91,34 @@
     });
   }
 
+  // Agents that stopped working or started waiting, for the desktop's notifications (the window
+  // shows none while it is the one you're in).
+  function tell(was: ChatAgent[], now: ChatAgent[]) {
+    for (const a of now) {
+      const b = was.find((x) => x.key === a.key);
+      if (a.asking && !b?.asking) window.cockpitDesktop?.notify?.("An agent needs you", about(a), true);
+    }
+    for (const b of was) {
+      const a = now.find((x) => x.key === b.key); // gone: it finished with no tab
+      if (b.busy && !a?.busy) window.cockpitDesktop?.notify?.("An agent finished", about(b), false);
+    }
+  }
+  const about = (a: ChatAgent) => [S.project, a.preview.split("\n")[0].slice(0, 120)].filter(Boolean).join(": ");
+
   onMount(() => {
     const es = new EventSource("api/chat/events");
     es.onmessage = (m) => {
       const e: Ev = JSON.parse(m.data);
       if (e.type === "init") {
         for (const p of e.panes) { const s = { ...p, type: "pane" }; snaps.set(p.pane, s); subs.get(p.pane)?.(s); }
-        agents = e.agents;
+        agents = e.agents; tabs = e.tabs;
         setIds(e.panes.map((p: Ev) => p.pane));
       } else if (e.type === "panes") setIds(e.ids);
       else if (e.type === "agents") {
         // a conversation no pane shows started waiting for an Allow/Deny
         const asked = e.agents.some((a: ChatAgent) => a.asking && a.pane == null && !agents.some((b) => b.session === a.session && b.asking));
-        agents = e.agents;
+        tell(agents, e.agents);
+        agents = e.agents; tabs = e.tabs;
         if (asked) onactivity(true);
       } else if (e.pane != null) {
         if (e.type === "pane") snaps.set(e.pane, e);
@@ -107,9 +131,9 @@
 
 <div class="chats" class:hide={hidden} class:many={shown.length > 1} class:dragging={!!drag} bind:this={box}>
   {#each shown as id, i (id)}
-    {#if i > 0}<div class="csplit" role="separator" aria-orientation="horizontal" onpointerdown={(e) => resize(e, i)}></div>{/if}
-    <div class="cpane" class:lifted={drag?.id === id} data-cpane={id} style:flex-grow={weights[id] ?? 1} onpointerdown={(e) => grab(e, id)} role="presentation">
-      <Chat pane={id} {hidden} {onactivity} {agents} {listen} closable={ids.length > 1} />
+    {#if i > 0}<div class="csplit" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click for the same height" onpointerdown={(e) => resize(e, i)} ondblclick={() => even(i)}></div>{/if}
+    <div class="cpane" class:lifted={drag?.id === id} data-cpane={id} style:flex-grow={weights[id] ?? 1} bind:clientHeight={heights[id]} onpointerdown={(e) => grab(e, id)} role="presentation">
+      <Chat pane={id} {hidden} {onactivity} {agents} tabs={tabs.find((t) => t.pane === id) ?? null} compact={shown.length > 1 && (heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1} />
     </div>
   {/each}
   {#if drag}<div class="cdrop" style:top="{drag.y}px"></div>{/if}

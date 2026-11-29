@@ -36,7 +36,7 @@ body.desktop::after{display:none}
 .hide{display:none!important}
 [hidden]{display:none!important}
 /* buttons that read as links or rows */
-button.link,button.file,button.folder,button.gitfile,button.grow-row,button.mlink,button.chip,button.tname,button.csess,button.ctitle,button.tpick,button.g{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;text-align:left;cursor:pointer}
+button.link,button.file,button.folder,button.gitfile,button.grow-row,button.mlink,button.chip,button.tname,button.csess,button.tpick,button.g{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;text-align:left;cursor:pointer}
 button.link{color:var(--accent)}button.link:hover{text-decoration:underline}
 a{color:var(--accent);text-decoration:none;cursor:pointer}
 button{font:inherit;font-size:var(--fs-m);font-weight:500;color:var(--fg);background:var(--btn);border:1px solid transparent;border-radius:var(--r-m);padding:2px 10px;cursor:pointer;transition:background-color .15s,color .15s}
@@ -291,12 +291,18 @@ body.desktop header.wleft{padding-left:6px}
 .chat{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 /* several panes: the line between two resizes them, a pane's bar drags it (the blue line: where it lands) */
 .chats{position:relative}
-.cpane{flex:1 1 0;min-height:120px;display:flex;flex-direction:column}
+.cpane{flex:1 1 0;min-height:170px;display:flex;flex-direction:column}
 .cpane.lifted{opacity:.55}
 .chats.many .ctools{cursor:grab}.chats.dragging,.chats.dragging *{cursor:grabbing !important}
 .csplit{flex:none;height:1px;background:var(--line);position:relative;cursor:row-resize}
-.csplit::before{content:"";position:absolute;inset:-3px 0;z-index:5}
-.csplit:hover,.csplit:active{background:var(--accent)}
+.csplit::before{content:"";position:absolute;inset:-5px 0;z-index:5}
+.csplit::after{content:"";position:absolute;left:50%;top:-1px;width:28px;height:3px;margin-left:-14px;border-radius:var(--r-xs);background:color-mix(in oklab,var(--fg) 28%,transparent);transition:background .15s}
+.csplit:hover,.csplit:active,.csplit:hover::after,.csplit:active::after{background:var(--accent)}
+/* a small pane: one line to type in, and what goes with the message shows while you're in it */
+.chat.compact .composer textarea{max-height:calc(2 * 18px + 14px)}
+.chat.compact .composer{padding:6px}.chat.compact .crow{margin-top:4px}
+.chat.compact .composer:not(:focus-within) .cchips.pending{display:none}
+.chat.compact .msgs{padding:8px 12px}
 .cdrop{position:absolute;left:6px;right:6px;height:2px;margin-top:-1px;border-radius:var(--r-xs);background:var(--accent);z-index:40;pointer-events:none}
 .msgs{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;padding:12px 14px;font-size:var(--fs-m);line-height:1.5}
 .msgs > div{margin:0 0 8px}
@@ -458,14 +464,17 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .chat.hide{display:none}
 #right.hide{display:none}
 .ctools{display:flex;align-items:center;gap:6px;height:var(--bar-h);flex-shrink:0;padding:0 8px;border-bottom:1px solid var(--line)}
-/* the open conversation: a raised pill like the sidebar's segments, opening the list */
-button.ctitle{min-width:0;max-width:100%;display:flex;align-items:center;gap:6px;height:var(--ctl);padding:0 10px;border-radius:var(--r-m);font-size:var(--fs-s);font-weight:500}button.ctitle:hover{background:var(--card)}
-button.ctitle .chev{color:var(--muted);font-size:var(--fs-xs)}button.ctitle:hover .chev,button.ctitle.on .chev{color:var(--fg)}
 .ctname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* other agents at work: a small count by the title; "!" when one waits for an Allow/Deny */
+/* other agents at work: a small count by the history's clock; "!" when one waits for an Allow/Deny */
 .cagents,.cstate{display:inline-flex;align-items:center;gap:4px;flex:none;font-size:var(--fs-xs);color:var(--hot)}
 .cagents.asking,.cstate.asking{color:var(--warn);font-weight:700}
-.cstate{width:22px;justify-content:center}
+.cstate{width:22px;justify-content:center}.seg .cstate{width:auto}
+/* a tab's agent finished while you looked elsewhere */
+.cunread{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.ctools .segs{flex:0 1 auto}.ctools .seg{max-width:150px}
+.chist{display:inline-flex;align-items:center;gap:4px;flex:none}
+.cfind{width:100%;box-sizing:border-box;height:var(--ctl);margin:0 0 4px;padding:0 8px;font:inherit;font-size:var(--fs-s);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);outline:none}.cfind:focus{border-color:var(--accent)}
+.chat.compact .clist{max-height:50vh}.cpane:last-child:not(:first-child) .chat.compact .clist{top:auto;bottom:100%}
 .cwork{display:inline-flex;align-items:center;gap:6px}
 .clist{position:absolute;z-index:30;top:calc(var(--bar-h) - 2px);left:8px;right:8px;max-height:60%;overflow:auto;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-pop)}
 .clist p{padding:4px 12px;margin:0}

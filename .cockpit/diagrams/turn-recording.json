@@ -6,7 +6,7 @@
   "why": "The snapshot store and the live file list are two mechanisms that together make a turn.",
   "nodes": [
     {"id": "start", "label": "turnStart", "tldr": "Snapshot code, open turn", "explain": "Commits every file, untracked ones included, with a temporary index into cockpit's own store.", "anchors": ["cockpit/recorder::turnStart", "cockpit/snapshot::snapshot"]},
-    {"id": "tool", "label": "turnTool", "tldr": "Note each file touched", "explain": "Called per tool use by the chat, or by Claude Code hooks for sessions outside cockpit; the page lights up those files' boxes.", "anchors": ["cockpit/recorder::turnTool", "cockpit/hook::main"]},
+    {"id": "tool", "label": "turnTool", "tldr": "Note each file touched", "explain": "Called per tool use by the chat, or by Claude Code hooks for sessions outside cockpit; the page lights up those files' boxes. In the chat, the working copy is also compared before and after each shell command, for the files it changed.", "anchors": ["cockpit/recorder::turnTool", "cockpit/shell-edits::changedSince", "cockpit/hook::main"]},
     {"id": "check", "label": "Check", "tldr": "Does .cockpit/ match the code?", "explain": "Compares the description with the code index; a hooked session gets the problems back once.", "anchors": ["cockpit/recorder::turnStop", "cockpit/arch::checkArch"]},
     {"id": "end", "label": "turnEnd", "tldr": "Snapshot again, save the turn", "explain": "Writes the turn with its before and after commits and its files, under the project's state folder.", "anchors": ["cockpit/recorder::turnEnd", "cockpit/turns::saveTurn"]}
   ],

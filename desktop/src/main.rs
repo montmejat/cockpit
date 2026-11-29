@@ -58,6 +58,7 @@ const BRIDGE: &str = r#"(() => {
     toggleMaximize: () => call("toggle_maximize"),
     close: () => call("close"),
     restart: () => call("restart"),
+    notify: (title, body, urgent) => call("notify", { title, body, urgent }),
   };
 })();"#;
 
@@ -378,6 +379,15 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
             answer(true.into())
         }
         "close" => { win.close(); answer(true.into()) }
+        // An agent finished or needs you: told by the desktop, unless you're in this window.
+        "notify" => {
+            let show = !win.is_active();
+            if show {
+                let text = |k: &str| msg[k].as_str().unwrap_or("").to_string();
+                notify::send(&text("title"), &text("body"), msg["urgent"].as_bool().unwrap_or(false));
+            }
+            answer(show.into())
+        }
         // Cockpit's own code changed: the project shown gets a new server running it (its terminals
         // and agents stop with the old one). The others keep theirs until they're restarted too.
         // The lock is let go before restart: open() takes it again (held through a match, it
@@ -423,6 +433,80 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
             }
         }
         other => answer(serde_json::json!({ "error": format!("unknown call {other:?}") })),
+    }
+}
+
+// ---- Notifications -------------------------------------------------------------------------------
+
+/// Through org.freedesktop.Notifications, not GNotification: its click is sent to the application
+/// by its D-Bus name, and cockpit has none (each window is its own process, NON_UNIQUE), so it
+/// would open another window instead of coming back to this one.
+mod notify {
+    use super::*;
+    use std::cell::Cell;
+
+    const NAME: &str = "org.freedesktop.Notifications";
+    const PATH: &str = "/org/freedesktop/Notifications";
+
+    thread_local! {
+        /// The last one shown: the next replaces it, and coming back to the window takes it away.
+        static LAST: Cell<u32> = const { Cell::new(0) };
+        /// Held so the clicks' subscription lives as long as the app.
+        static BUS: RefCell<Option<gio::DBusConnection>> = const { RefCell::new(None) };
+    }
+
+    fn bus() -> Option<gio::DBusConnection> {
+        gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok()
+    }
+
+    /// Notify's arguments. The hints are a map, not a glib::Variant: that one would be boxed ("v").
+    fn message(replaces: u32, title: &str, body: &str, urgent: bool) -> glib::Variant {
+        let hints = std::collections::HashMap::from([
+            ("desktop-entry", "cockpit".to_variant()),
+            ("urgency", (if urgent { 2u8 } else { 1u8 }).to_variant()),
+        ]);
+        // The body is markup to the notification server.
+        ("cockpit", replaces, "cockpit", title, glib::markup_escape_text(body).as_str(),
+            vec!["default", "Open"], hints, -1i32).to_variant()
+    }
+
+    #[test]
+    fn message_has_the_types_notify_takes() {
+        assert_eq!(message(0, "a", "b <c>", true).type_().as_str(), "(susssasa{sv}i)");
+    }
+
+    pub fn send(title: &str, body: &str, urgent: bool) {
+        let Some(bus) = bus() else { return };
+        let args = message(LAST.get(), title, body, urgent);
+        bus.call(Some(NAME), PATH, NAME, "Notify", Some(&args), None, gio::DBusCallFlags::NONE, 5000, gio::Cancellable::NONE, |r| {
+            if let Some((id,)) = r.ok().and_then(|v| v.get::<(u32,)>()) { LAST.set(id); }
+        });
+    }
+
+    /// A click on ours brings the window back; being in the window takes it away.
+    pub fn watch(win: &adw::ApplicationWindow) {
+        win.connect_is_active_notify(|w| {
+            let id = LAST.get();
+            if !w.is_active() || id == 0 { return }
+            LAST.set(0);
+            if let Some(bus) = bus() {
+                bus.call(Some(NAME), PATH, NAME, "CloseNotification", Some(&(id,).to_variant()), None, gio::DBusCallFlags::NONE, 5000, gio::Cancellable::NONE, |_| {});
+            }
+        });
+        let Some(bus) = bus() else { return };
+        BUS.with(|b| *b.borrow_mut() = Some(bus.clone()));
+        let win = win.clone();
+        #[allow(deprecated)] // kept for the whole run, so subscribe_to_signal's unsubscribe-on-drop adds nothing
+        let _ = bus.signal_subscribe(Some(NAME), Some(NAME), None, Some(PATH), None, gio::DBusSignalFlags::NONE, move |_, _, _, _, signal, args| {
+            let Some((id, text)) = args.get::<(u32, String)>() else { return };
+            if id == 0 || id != LAST.get() { return }
+            match signal {
+                // Comes first: what lets the window take the focus on Wayland.
+                "ActivationToken" => win.set_startup_id(&text),
+                "ActionInvoked" => win.present(),
+                _ => {}
+            }
+        });
     }
 }
 
@@ -543,6 +627,7 @@ fn build(app: &adw::Application) {
         glib::Propagation::Proceed
     });
     win.connect_maximized_notify(geometry::save);
+    notify::watch(&win);
 
     show_loading(&shared);
     win.present();

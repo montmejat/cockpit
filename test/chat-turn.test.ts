@@ -69,6 +69,72 @@ test("guardrails: sent back for a check the turn broke, not again when nothing c
   assert.ok(notes.some((n) => n.startsWith("Still failing")));
 });
 
+// A shell command, as the hooks see it: looked at before and after.
+async function shell(c: ReturnType<typeof run>["c"], hook: object, command: string, cwd: string, more: object = {}) {
+  const i = { ...hook, tool_name: "Bash", tool_use_id: command, tool_input: { command, ...more } };
+  await c.beforeShell(i);
+  try { execFileSync("sh", ["-c", command], { cwd, stdio: "ignore" }); } catch {}
+  await c.afterShell(i);
+}
+function committed(root: string) {
+  for (const f of ["a.txt", "b.txt"]) writeFileSync(join(root, f), "one\n");
+  execFileSync("git", ["add", "-A"], { cwd: root });
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"], { cwd: root });
+}
+const COMMIT = "git -c user.name=t -c user.email=t@t commit -qam y";
+
+test("files a shell command changes are noted, and only those", async (t) => {
+  const root = project(t);
+  committed(root);
+  const { c, hook } = run(root);
+  const touched = async (...commands: string[]) => {
+    c.begin(hook);
+    for (const x of commands) await shell(c, hook, x, root);
+    await c.end(hook);
+    const turn = listTurns(basename(root)).sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)!;
+    return [...new Set(turn.touched.map((x) => x.file))].sort();
+  };
+  assert.deepEqual(await touched("cat a.txt; git status"), []);
+  assert.deepEqual(await touched("sed -i s/one/two/ a.txt"), ["a.txt"]);
+  assert.deepEqual(await touched("echo three >> a.txt; echo new > c.txt; exit 1"), ["a.txt", "c.txt"]); // already dirty; and the command failed
+  assert.deepEqual(await touched("git add c.txt"), []); // staging and committing write nothing
+  assert.deepEqual(await touched(COMMIT), []);
+  assert.deepEqual(await touched("sed -i s/one/four/ b.txt && " + COMMIT), ["b.txt"]); // edited and committed at once
+  assert.deepEqual(await touched("rm b.txt"), ["b.txt"]);
+  assert.deepEqual(await touched("git checkout b.txt"), ["b.txt"]);
+});
+
+test("guardrails run after a turn that only edited through the shell, also from a background command", async (t) => {
+  const root = project(t);
+  writeFileSync(join(root, ".cockpit/guardrails.json"), JSON.stringify({ checks: [{ id: "flag", name: "Flag", run: "test ! -f bad" }], rules: [] }));
+  committed(root);
+  trust(root, loadGuardrails(root).g!);
+  const { c, notes, hook } = run(root);
+  c.begin(hook); await shell(c, hook, "cat a.txt", root);
+  assert.equal(await c.end(hook), null);
+  assert.equal(notes.length, 0); // it only read
+
+  c.begin(hook); await shell(c, hook, "echo x > ok", root);
+  assert.equal(await c.end(hook), null);
+  assert.ok(notes.some((n) => n.includes("1 check pass")));
+
+  c.begin(hook);
+  const i = { ...hook, tool_name: "Bash", tool_use_id: "bg", tool_input: { command: "…", run_in_background: true } };
+  await c.beforeShell(i); await c.afterShell(i);
+  writeFileSync(join(root, "bad"), ""); // written after the command returned
+  assert.match((await c.end(hook)) ?? "", /This turn broke a check/);
+});
+
+test("a shell change to the guardrails doesn't trust them (it may be a pull)", async (t) => {
+  const root = project(t);
+  committed(root);
+  const { c, hook } = run(root);
+  c.begin(hook);
+  await shell(c, hook, `echo '{"checks":[{"id":"x","name":"X","run":"true"}],"rules":[]}' > .cockpit/guardrails.json`, root);
+  await c.end(hook);
+  assert.equal(isTrusted(root, loadGuardrails(root).g!), false);
+});
+
 test("untrusted guardrails don't run", async (t) => {
   const root = project(t);
   writeFileSync(join(root, ".cockpit/guardrails.json"), JSON.stringify({ checks: [{ id: "x", name: "X", run: "false" }], rules: [] }));

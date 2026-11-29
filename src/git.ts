@@ -88,6 +88,10 @@ export function createGit(root: string) {
 
   const status = async () => parseStatus(await read("status", "--porcelain=v1", "-z", "--untracked-files=all"));
 
+  // The commit checked out ("" before the first one), and the files that differ between two commits.
+  const tip = () => read("rev-parse", "--verify", "-q", "HEAD");
+  const filesBetween = async (a: string, b: string) => (await read("diff", "--name-only", "--no-renames", "-z", a, b)).split("\0").filter(Boolean);
+
   // Tracked and untracked files, not ignored ones; `alsoIgnored` folders are listed even when
   // ignored (.cockpit/ kept out of git, private.ts).
   async function files(alsoIgnored: string) {
@@ -204,7 +208,7 @@ export function createGit(root: string) {
     return { sha: full, subject, author, date, body: (body ?? "").trim(), patch: rest.join("\x1e").replace(/^\n+/, "") };
   }
 
-  return { read, run, status, files, head, changedLines, hunks, stage, discard, switchTo, commit, numstat, graph, fileDiff, commitPatch };
+  return { read, run, status, tip, filesBetween, files, head, changedLines, hunks, stage, discard, switchTo, commit, numstat, graph, fileDiff, commitPatch };
 }
 
 export type Git = ReturnType<typeof createGit>;

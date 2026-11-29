@@ -158,9 +158,15 @@ Allow/Deny card shows in the chat. A model menu (opus by default) and one button
 stops the agent while it works; messages typed meanwhile reach it as it goes. Paste or drop
 images into a message.
 
-- **Conversations** are Claude Code sessions, named Chat 1, Chat 2… in the order they started:
-  the title at the top lists this project's sessions, including ones started in a terminal, and
-  reopens any of them; hover one to delete it. + starts another; the old one stays in the list.
+- **Conversations** are Claude Code sessions, named Chat 1, Chat 2… in the order they started. The
+  open ones are tabs (Ctrl+PageUp / Ctrl+PageDown): each shows whether its agent is working, waits
+  for you (!), or finished while you looked elsewhere (a dot). + starts another. Closing a tab keeps
+  the conversation, and its agent working if it is. The clock opens the history: every session of
+  the project, including ones started in a terminal, to search and reopen; hover one to delete it.
+  Split stacks a second set of tabs below; drag the handle between them to resize (double-click:
+  the same height).
+- **Notifications** (desktop app): when an agent needs you or finishes while you're in another
+  window. A click comes back to cockpit. Only for the project the window shows.
   Cockpit keeps its own view of each in `chats/` in the project's state dir.
 - **Meters** under the message box: how full this conversation's context is, and how much of your
   plan's 5-hour and weekly limits you've used (the numbers behind `/usage`; it reads them through
@@ -235,7 +241,7 @@ down; it lists the instruction files agents read, like CLAUDE.md and skills). A 
   that use the tools the project already has; it lives in `.cockpit/` only (a check script goes in
   `.cockpit/checks/`), so a project's own setup is never changed. Results are kept in cockpit's
   state folder.
-- **At the end of a chat turn that edited files**, cockpit runs the checks. The agent is sent back
+- **At the end of a chat turn that edited files** (with the edit tools or a shell command), cockpit runs the checks. The agent is sent back
   (up to 3 rounds) only for a check that **passed before its turn**: failures that were already
   there show in the tab and aren't pinned on it. Claude Code sessions in a terminal don't run them
   yet.

@@ -4,7 +4,8 @@
 // again when a round changed nothing: the agent can't fix that, so it is told in the chat instead.
 //
 // Hooked into the agent's Claude Code session by chat.ts: begin (UserPromptSubmit), beforeEdit /
-// afterEdit (Pre/PostToolUse on edits), end (Stop: what to send the agent back with, or null).
+// afterEdit (Pre/PostToolUse on edits), beforeShell / afterShell (around a shell command, which
+// may edit files too: shell-edits.ts), end (Stop: what to send the agent back with, or null).
 
 import { existsSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
@@ -12,6 +13,8 @@ import { execFile } from "node:child_process";
 import { ARCH_DIR, checkArch, loadArch } from "./arch.ts";
 import { GUARDRAILS, failureReport, isTrusted, lastResults, loadGuardrails, runChecks, trust } from "./guardrails.ts";
 import type { createIndex } from "./codeindex.ts";
+import { createGit, type Git } from "./git.ts";
+import { changedSince, look, type Look } from "./shell-edits.ts";
 import { turnEnd, turnStart, turnTool, type HookInput } from "./recorder.ts";
 import { COCKPIT } from "./turns.ts";
 import type { Workspace } from "./workspace.ts";
@@ -63,6 +66,11 @@ export function turnChecks(o: {
   // The workspace's other projects this turn edited: a turn is open in each, and their .cockpit/
   // and guardrails are checked at its end too.
   const others = new Map<string, { name: string; passedBefore: Set<string> }>();
+  // Shell commands running, by tool use: each project as it was before it. `kept`: ones that went on
+  // in the background, so what they changed is read when the turn ends.
+  type Before = { path: string; git: Git; look: Look }[];
+  const shells = new Map<string, Before>();
+  let kept: Before[] = [];
   // Across turns: what the checks found last time, so the same list again means a round fixed nothing.
   let lastProblems = "";
   const gLast = new Map<string, string>(); // per project
@@ -124,10 +132,29 @@ export function turnChecks(o: {
     return reason;
   }
 
+  // A turn in another project of the workspace, opened by its first edit there.
+  function openOther(i: HookInput, p: { path: string; name: string }) {
+    if (others.has(p.path)) return;
+    others.set(p.path, { name: p.name, passedBefore: passing(p.name) });
+    try { turnStart({ ...i, cwd: p.path, prompt }); } catch {}
+  }
+  // Notes what a shell command changed. The turn it opens in another project starts just after that
+  // change: nothing says beforehand which projects a command will write to.
+  async function readShell(i: HookInput, before: Before) {
+    for (const b of before) {
+      const files = await changedSince(b.path, b.git, b.look).catch(() => []);
+      if (!files.length) continue;
+      const other = o.workspace()?.projects.find((p) => !p.here && p.path === b.path);
+      if (other) openOther(i, other); else edited = true;
+      // Many at once is a generator or a branch switch: the first ones are enough for the map.
+      for (const f of files.slice(0, 40)) try { turnTool({ ...i, tool_name: "Bash", tool_input: { file_path: join(b.path, f) }, cwd: b.path }); } catch {}
+    }
+  }
+
   return {
     begin(i: HookInput) {
       rounds = 0; edited = false; gRounds = 0; prompt = i.prompt ?? "";
-      others.clear();
+      others.clear(); shells.clear(); kept = [];
       passedBefore = passing(project);
       try { turnStart(i); } catch {}
     },
@@ -135,10 +162,21 @@ export function turnChecks(o: {
     // its own map lights up and its history has the turn.
     beforeEdit(i: HookInput) {
       const p = otherOf(o.workspace(), fileOf(i));
-      if (p && !others.has(p.path)) {
-        others.set(p.path, { name: p.name, passedBefore: passing(p.name) });
-        try { turnStart({ ...i, cwd: p.path, prompt }); } catch {}
-      }
+      if (p) openOther(i, p);
+    },
+    async beforeShell(i: HookInput) {
+      const at = [root, ...(o.workspace()?.projects.filter((p) => !p.here && existsSync(p.path)).map((p) => p.path) ?? [])];
+      const before = await Promise.all(at.map(async (path) => { const git = createGit(path); return { path, git, look: await look(path, git) }; })).catch(() => []);
+      if (i.tool_use_id) shells.set(i.tool_use_id, before);
+    },
+    // Also after a command that failed: it may have written files first. A change to the guardrails'
+    // checks isn't trusted here, unlike an edit: the command may have been a pull or a checkout.
+    async afterShell(i: HookInput) {
+      const before = shells.get(i.tool_use_id ?? "");
+      if (!before) return;
+      shells.delete(i.tool_use_id!);
+      if (i.tool_input?.run_in_background) kept.push(before);
+      else await readShell(i, before);
     },
     afterEdit(i: HookInput) {
       const f = fileOf(i), p = otherOf(o.workspace(), f), at = p?.path ?? root;
@@ -149,6 +187,7 @@ export function turnChecks(o: {
     },
     // What to send the agent back with, or null: the turn is closed, here and in the others.
     async end(i: HookInput): Promise<string | null> {
+      for (const k of kept) { await readShell(i, k); for (const b of k) b.look = await look(b.path, b.git); } // again after a round: only what's new
       const a = await arch();
       if (a) return a;
       if (gRounds < 3) {

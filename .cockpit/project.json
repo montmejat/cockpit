@@ -35,15 +35,15 @@
       "id": "chat",
       "name": "Agent chat",
       "status": "working",
-      "description": "Runs Claude Code through the Agent SDK on the user's login: sessions, split into chats stacked top to bottom (up to 4, each on its own conversation), several agents working at once (one per conversation, switching leaves the others running, the title shows how many work or wait for you), a model menu (opus by default), messages typed while it works, images pasted or dropped into the message, one send/stop button, Allow/Deny cards, context and plan-limit meters, and a self-check that sends the agent back when .cockpit/ or a guardrail no longer holds.",
+      "description": "Runs Claude Code through the Agent SDK on the user's login: open conversations as tabs (working, waiting for you, or finished unseen), a searchable history of the others, panes of tabs stacked top to bottom (up to 4, resizable), several agents working at once (one per conversation; showing or closing another tab leaves it running, and one with background jobs is kept until they end), a model menu (opus by default), messages typed while it works, images pasted or dropped into the message, one send/stop button, Allow/Deny cards, context and plan-limit meters, and a self-check that sends the agent back when .cockpit/ or a guardrail no longer holds.",
       "modules": ["cockpit/chat", "cockpit/chat-items", "cockpit/chat-turn", "cockpit/chat-brief", "cockpit/chat-usage", "cockpit/claude", "cockpit/web/src/components/Chat", "cockpit/web/src/components/Chats", "cockpit/web/src/lib/viewing"]
     },
     {
       "id": "turns",
       "name": "Turns and live lighting",
       "status": "working",
-      "description": "Every agent request is a turn recorded with before/after snapshots in cockpit's own git store; the files it touches light up the map as it works. Claude Code sessions outside cockpit are recorded through hooks.",
-      "modules": ["cockpit/recorder", "cockpit/turns", "cockpit/snapshot", "cockpit/hook"]
+      "description": "Every agent request is a turn recorded with before/after snapshots in cockpit's own git store; the files it touches light up the map as it works, those a shell command changes included (chat only). Claude Code sessions outside cockpit are recorded through hooks.",
+      "modules": ["cockpit/recorder", "cockpit/shell-edits", "cockpit/turns", "cockpit/snapshot", "cockpit/hook"]
     },
     {
       "id": "terminals",
@@ -93,7 +93,7 @@
       "id": "desktop-app",
       "name": "Desktop app",
       "status": "working",
-      "description": "A GTK 4 / libadwaita window (WebKitGTK) that starts one server per project on a free port, switches projects in place, follows the desktop's accent and window buttons, and stops the servers when closed. Each server only lets in the page opened with its token (a random one per server from the app, or the link `npm run serve` prints), and refuses other host names for 127.0.0.1.",
+      "description": "A GTK 4 / libadwaita window (WebKitGTK) that starts one server per project on a free port, switches projects in place, follows the desktop's accent and window buttons, notifies when an agent of the project shown finishes or needs you while you're in another window, and stops the servers when closed. Each server only lets in the page opened with its token (a random one per server from the app, or the link `npm run serve` prints), and refuses other host names for 127.0.0.1.",
       "modules": ["cockpit-desktop", "cockpit/web/src/lib/desktop", "cockpit/auth"]
     }
   ]

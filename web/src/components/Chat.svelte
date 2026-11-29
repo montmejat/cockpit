@@ -1,21 +1,23 @@
 <script lang="ts">
   // One chat pane (Chats.svelte stacks them). Cockpit runs the agent itself (src/chat.ts); the pane follows it live:
   // replies stream in, tool calls show as one line each (click for more), auto mode's questions
-  // as Allow/Deny cards. Past conversations are a click away, in a list over the messages; several
-  // agents can work at once (one per conversation), and the title says how many are working
-  // elsewhere or waiting for you. The ring by "send" shows how full this conversation is, and
+  // as Allow/Deny cards. The bar has a tab per open conversation (each shows whether its agent works,
+  // waits for you, or finished unseen); the clock opens the history: every past conversation, to
+  // search and reopen, and how many agents work with no tab. The ring by "send" shows how full this conversation is, and
   // hovering it, how much of your plan's limits you've used.
   import { onMount, tick, untrack } from "svelte";
   import { api, codeRefs, copyTargetAt, fileRefAt, mdGrowing } from "../lib/code";
   import { projects } from "../lib/projects.svelte";
   import { viewing } from "../lib/viewing";
   import { chatAttach, chatDraft, chatFocus, openFile, S, type ChatAttached } from "../lib/state.svelte";
-  import type { ChatAgent, ChatItem, ChatSession, Usage } from "../lib/types";
+  import type { ChatAgent, ChatTabs, ChatItem, ChatSession, Usage } from "../lib/types";
   import IconButton from "./ui/IconButton.svelte";
+  import Tab from "./ui/Tab.svelte";
   import Menu from "./ui/Menu.svelte";
 
-  let { pane, hidden, onactivity, agents, listen, closable }: {
+  let { pane, hidden, onactivity, agents, tabs, compact, listen, closable }: {
     pane: number; hidden: boolean; onactivity: (ask: boolean) => void; agents: ChatAgent[];
+    tabs: ChatTabs[number] | null; compact: boolean;
     listen: (pane: number, f: (e: any) => void) => () => void; closable: boolean;
   } = $props();
 
@@ -37,8 +39,12 @@
     const s = Math.max(0, Math.round(ms / 1000));
     return s < 60 ? s + " s" : s < 3600 ? Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s" : Math.floor(s / 3600) + " h " + String(Math.floor((s % 3600) / 60)).padStart(2, "0") + " min";
   };
-  // The agents working on conversations no pane shows, and those of them waiting for an Allow/Deny.
-  const others = $derived(agents.filter((a) => a.pane == null && (a.busy || a.asking)));
+  // The agents working on conversations with no tab, and those of them waiting for an Allow/Deny.
+  const others = $derived(agents.filter((a) => a.tab == null && (a.busy || a.asking)));
+  const mine = $derived((tabs?.keys ?? []).flatMap((k) => agents.filter((a) => a.key === k)));
+  let key = 0; // the conversation shown
+  // What each tab has in its message box.
+  const drafts = new Map<number, { text: string; images: Pasted[]; attached: ChatAttached[] }>();
   const othersAsking = $derived(others.filter((a) => a.asking).length);
   let text = $state("");
   // Text handed over from elsewhere (a review discussion's "ask"): put in front of what's typed,
@@ -65,7 +71,7 @@
   // a scrolled textarea re-renders its text at fractional offsets in WebKitGTK and looks blurry.
   let ta: HTMLTextAreaElement;
   $effect(() => {
-    text;
+    text; compact;
     if (!ta) return;
     ta.style.height = "auto";
     ta.style.height = Math.ceil(ta.scrollHeight + ta.offsetHeight - ta.clientHeight) + "px";
@@ -117,6 +123,15 @@
   onMount(() => {
     const off = listen(pane, (e) => {
       if (e.type === "pane") {
+        if (key && e.key !== key) {
+          drafts.set(key, { text, images, attached });
+          const d = drafts.get(e.key);
+          if (d) ({ text, images, attached } = d);
+          // a new conversation left empty, replaced by the one opened: what's typed comes along
+          else if (agents.some((a) => a.key === key && !a.session && !a.busy) && e.session) {}
+          else { text = ""; images = []; attached = []; }
+        }
+        key = e.key;
         sentView = ""; // another conversation, or this one again: it hears what's open anew
         items = e.items; busy = e.busy; background = e.background ?? []; model = e.model; models = e.models; context = e.context; session = e.session;
         stick(true);
@@ -199,8 +214,16 @@
     if (list) { list = null; return; }
     // Show the names already known at once (no "loading…" flash, no title flicker), then refresh.
     list = names;
+    find = "";
+    await tick();
+    findEl?.focus();
     await refreshList();
   }
+  let find = $state(""), findEl = $state<HTMLInputElement>();
+  const found = $derived.by(() => {
+    const q = find.trim().toLowerCase();
+    return (list ?? []).filter((s) => !q || `${s.title} ${s.preview} ${s.branch ?? ""}`.toLowerCase().includes(q));
+  });
   // Never left on "loading…": once asked, the list is either there (maybe empty) or says why not.
   async function refreshList() {
     try { const l = await api.get<ChatSession[]>("api/chat/sessions"); names = Array.isArray(l) ? l : []; listErr = ""; if (list) list = names; }
@@ -209,17 +232,30 @@
   }
   // Agents started here whose conversation Claude Code doesn't list yet (no transcript so far).
   const unlisted = $derived(list ? others.filter((a) => !a.session || !list!.some((s) => s.id === a.session)) : []);
-  async function openSession(id: string) { list = null; await post("open", { id }); }
-  // The open conversation's name ("Chat 3", or its /rename title), looked up once when it changes
+  const nameOf = (id: string | null) => (id && names.find((x) => x.id === id)?.title) || (id ? "Chat" : "New chat");
+  const select = (k: number) => { list = null; post("tab", { key: k }); };
+  // Ctrl+PageUp / Ctrl+PageDown: the tab before or after, as in the terminal.
+  function tabKeys(e: KeyboardEvent) {
+    if (!e.ctrlKey || e.altKey || e.metaKey || (e.key !== "PageUp" && e.key !== "PageDown") || mine.length < 2) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = mine.findIndex((a) => a.key === tabs?.on), n = mine.length;
+    select(mine[(i + (e.key === "PageDown" ? 1 : n - 1)) % n].key);
+  }
+  async function openSession(id: string) {
+    list = null;
+    const r = await api.post<{ pane?: number }>("api/chat/open", { pane, id });
+    if (r?.pane != null) chatFocus.pane = r.pane;
+  }
+  // The tabs' names ("Chat 3", or its /rename title), looked up once when it changes
   // (a new conversation isn't listed until its first reply: asked again when a turn ends).
   let names = $state<ChatSession[]>([]);
   let listed = $state(false), listErr = $state(""); // asked at least once: an empty list then means no conversations yet
-  let namedFor: string | null = null;
+  const namedFor = new Set<string>();
   $effect(() => {
-    const s = session;
-    if (!s || s === namedFor || untrack(() => names.some((x) => x.id === s))) return;
-    namedFor = s;
-    refreshList();
+    const unknown = mine.flatMap((a) => (a.session && !namedFor.has(a.session) ? [a.session] : []));
+    if (!unknown.length) return;
+    for (const s of unknown) namedFor.add(s);
+    if (untrack(() => unknown.some((s) => !names.some((x) => x.id === s)))) refreshList();
   });
   // Deleting a past conversation: one click.
   async function remove(id: string) {
@@ -246,46 +282,58 @@
   const describe = () => post("send", { text: wsNames.length > 1
     ? `Describe the projects of this workspace (${wsNames.join(", ")}), each in its own .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as each one needs. Then write how they fit together in the workspace's SYSTEM.md. Don't change the code.`
     : "Describe this project in .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as this project needs. Don't change the code." });
-  const title = $derived(session ? ((list?.length ? list : names).find((x) => x.id === session)?.title ?? "Chat") : "New chat");
 </script>
 
 <svelte:window onpointerdown={unpin} onkeydown={(e) => { if (e.key === "Escape") { pinned = false; list = null; } }} />
 
-<section class="chat" class:hide={hidden} data-pane={pane} onfocusin={() => (chatFocus.pane = pane)}>
+<section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onkeydown={tabKeys} onfocusin={() => (chatFocus.pane = pane)}>
   <div class="ctools">
-    <button class="ctitle raised" class:on={!!list} bind:this={titleEl} onclick={showList} title="Your conversations in this project">
-      <span class="ctname">{title}</span>
-      {#if others.length}<span class="cagents" class:asking={othersAsking > 0} title={othersAsking ? `${othersAsking} waiting for you` : `${others.length} more working`}>{#if othersAsking}!{:else}<span class="spin"></span>{/if}{others.length}</span>{/if}
-      <span class="chev" aria-hidden="true">▾</span>
-    </button>
-    <span class="grow"></span>
-    <IconButton label="New conversation (this one stays in the list, and keeps working if it is)" onclick={() => { list = null; post("new"); }}>
+    <div class="segs" role="tablist" aria-label="Open conversations">
+      {#each mine as a (a.key)}
+        <Tab on={a.key === tabs?.on} title={a.preview || "A new conversation"} onselect={() => { if (a.key !== tabs?.on) select(a.key); }}
+          onclose={mine.length > 1 || closable || a.session ? () => post("tab/close", { key: a.key }) : undefined}
+          closeLabel="Close this tab (the conversation stays in the history, and keeps working if it is)">
+          {#if a.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if a.busy}<span class="spin"></span>{:else if a.unread}<span class="cunread" title="Finished"></span>{/if}<span class="ctname">{nameOf(a.session)}</span>
+        </Tab>
+      {/each}
+    </div>
+    <IconButton label="New conversation" onclick={() => { list = null; post("new"); }}>
       <path d="M8 3.5v9M3.5 8h9" />
     </IconButton>
+    <span class="grow"></span>
+    <span class="chist" bind:this={titleEl}>
+      {#if others.length}<span class="cagents" class:asking={othersAsking > 0} title={othersAsking ? `${othersAsking} with no tab waiting for you` : `${others.length} more working, with no tab`}>{#if othersAsking}!{:else}<span class="spin"></span>{/if}{others.length}</span>{/if}
+      <IconButton label="History: your conversations in this project" on={!!list} onclick={showList}>
+        <path d="M3.2 5.6A5.3 5.3 0 1 1 2.7 8M2.8 3v2.8h2.8M8 5.2V8l2 1.4" />
+      </IconButton>
+    </span>
     <IconButton label="Split: another chat below" onclick={() => post("split")}>
       <rect x="3" y="3" width="10" height="10" rx="1.5" /><path d="M3 8h10" />
     </IconButton>
-    {#if closable}<IconButton label="Close this chat (its conversation stays in the list, and keeps working if it is)" onclick={() => post("close")}>
+    {#if closable}<IconButton label="Close this pane (its conversations stay in the history, and keep working if they are)" onclick={() => post("close")}>
       <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
     </IconButton>{/if}
   </div>
   {#if list}
     <div class="clist" bind:this={listEl}>
-      {#if !list.length && !unlisted.length}<p class="muted">{!listed ? "loading…" : listErr ? "Couldn't list the conversations: " + listErr : "No conversations yet."}</p>{/if}
-      {#each unlisted as a (a.session ?? a.preview)}
+      <input class="cfind" type="search" placeholder="Search conversations" aria-label="Search conversations" bind:this={findEl} bind:value={find}
+        onkeydown={(e) => { if (e.key === "Enter" && found.length) openSession(found[0].id); }} />
+      {#if !list.length && !unlisted.length}<p class="muted">{!listed ? "loading…" : listErr ? "Couldn't list the conversations: " + listErr : "No conversations yet."}</p>
+      {:else if find.trim() && !found.length}<p class="muted">Nothing matches.</p>{/if}
+      {#each find.trim() ? [] : unlisted as a (a.session ?? a.preview)}
         <div class="csrow"><button class="csess" disabled={!a.session} onclick={() => a.session && openSession(a.session)} title={a.preview}>
           <span class="cst">New chat<span class="muted cwhen">{" · "}{a.asking ? "waiting for you" : "working"}</span></span>
           {#if a.preview}<span class="muted cprev">{a.preview}</span>{/if}
         </button><span class="cstate" class:asking={a.asking}>{#if a.asking}!{:else}<span class="spin"></span>{/if}</span></div>
       {/each}
-      {#each list as s (s.id)}
+      {#each found as s (s.id)}
         <div class="csrow" class:raised={s.id === session}>
           <button class="csess" class:on={s.id === session} onclick={() => openSession(s.id)} title={s.preview}>
             <span class="cst">{s.title}<span class="muted cwhen">{" · "}{s.asking ? "waiting for you" : s.busy ? "working" : ago(s.at)}{s.branch ? " · " + s.branch : ""}{s.here ? "" : " · terminal"}</span></span>
             {#if s.preview}<span class="muted cprev">{s.preview}</span>{/if}
           </button>
           {#if s.busy || s.asking}<span class="cstate" class:asking={s.asking}>{#if s.asking}!{:else}<span class="spin"></span>{/if}</span>{/if}
-          {#if !s.busy && !agents.some((a) => a.session === s.id && a.pane != null)}
+          {#if !s.busy && !agents.some((a) => a.session === s.id && a.tab != null)}
             <button class="cdel" onclick={() => remove(s.id)} title="Delete this conversation for good (Claude Code's copy too)" aria-label="Delete this conversation">
               <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></svg></button>
           {/if}
@@ -347,7 +395,7 @@
         {#if pasteErr}<span class="bad">{pasteErr}</span>{/if}
       </div>
     {/if}
-    <textarea onpaste={onPaste} ondrop={onDrop} rows="3" bind:this={ta} bind:value={text} placeholder="Ask the agent…"
+    <textarea onpaste={onPaste} ondrop={onDrop} rows={compact ? 1 : 3} bind:this={ta} bind:value={text} placeholder="Ask the agent…"
       onkeydown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } else if (e.key === "Backspace" && !text && attached.length) { e.preventDefault(); attached = attached.slice(0, -1); } }}></textarea>
       {#if attached.length || shownView || offeredView}
       <div class="cchips pending">
