@@ -3,14 +3,15 @@
   // replies stream in, tool calls show as one line each (click for more), auto mode's questions
   // as Allow/Deny cards. The bar has a tab per open conversation (each shows whether its agent works,
   // waits for you, or finished unseen); the clock opens the history: every past conversation, to
-  // search and reopen, and how many agents work with no tab. The ring by "send" shows how full this conversation is, and
+  // search and reopen, and how many agents work with no tab. An agent with
+  // its own copy of the project (src/copies.ts) has its changes over the message box, to bring in. The ring by "send" shows how full this conversation is, and
   // hovering it, how much of your plan's limits you've used.
   import { onMount, tick, untrack } from "svelte";
   import { api, codeRefs, copyTargetAt, fileRefAt, mdGrowing } from "../lib/code";
   import { projects } from "../lib/projects.svelte";
   import { viewing } from "../lib/viewing";
-  import { chatAttach, chatDraft, chatFocus, openFile, S, type ChatAttached } from "../lib/state.svelte";
-  import type { ChatAgent, ChatTabs, ChatItem, ChatSession, Usage } from "../lib/types";
+  import { chatAttach, chatDraft, chatFocus, copyRev, openCopyDiff, openFile, S, type ChatAttached } from "../lib/state.svelte";
+  import type { ChatAgent, ChatCopy, ChatTabs, ChatItem, ChatSession, Usage } from "../lib/types";
   import IconButton from "./ui/IconButton.svelte";
   import Tab from "./ui/Tab.svelte";
   import Menu from "./ui/Menu.svelte";
@@ -25,6 +26,14 @@
   let busy = $state(false), model = $state("opus"), models: string[] = $state([]);
   let context = $state<{ used: number; max: number } | null>(null);
   let session: string | null = $state(null);
+  let own = $state<ChatCopy>(null), copyOpen = $state(false);
+  let copyErr = $state("");
+  const added = $derived((own?.files ?? []).reduce((n, f) => n + f.added, 0)), removed = $derived((own?.files ?? []).reduce((n, f) => n + f.removed, 0));
+  async function onCopy(what: "bring" | "discard" | "undo" | "fix") {
+    copyErr = "";
+    const r = await post("copy", { what }).catch((e) => ({ error: String(e) })) as { error?: string } | undefined;
+    copyErr = r?.error ?? "";
+  }
   // Jobs the agent left running in the background (shell commands, subagents), and since when.
   let background: { id: string; description: string; type: string; since: string }[] = $state([]);
   // A clock for "running for…", ticking only while something runs.
@@ -133,9 +142,9 @@
         }
         key = e.key;
         sentView = ""; // another conversation, or this one again: it hears what's open anew
-        items = e.items; busy = e.busy; background = e.background ?? []; model = e.model; models = e.models; context = e.context; session = e.session;
+        items = e.items; busy = e.busy; background = e.background ?? []; model = e.model; models = e.models; context = e.context; session = e.session; own = e.copy; copyErr = "";
         stick(true);
-      } else if (e.type === "state") { busy = e.busy; background = e.background ?? []; model = e.model; context = e.context; session = e.session; }
+      } else if (e.type === "state") { busy = e.busy; background = e.background ?? []; model = e.model; context = e.context; session = e.session; if (JSON.stringify(own) !== JSON.stringify(e.copy)) { own = e.copy; copyRev.n++; } }
       else if (e.type === "delta") {
         // A streamed reply's new text: gathered, and shown once per frame.
         pending.set(e.id, (pending.get(e.id) ?? "") + e.text);
@@ -286,6 +295,8 @@
 
 <svelte:window onpointerdown={unpin} onkeydown={(e) => { if (e.key === "Escape") { pinned = false; list = null; } }} />
 
+{#snippet copyMark()}<svg class="ccopyi" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 3v10M5 9c0-2 6-1 6-4.5M5 3.2a1.2 1.2 0 1 0 0 .1M11 4.3a1.2 1.2 0 1 0 0 .1M5 12.8a1.2 1.2 0 1 0 0 .1" /></svg>{/snippet}
+
 <section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onkeydown={tabKeys} onfocusin={() => (chatFocus.pane = pane)}>
   <div class="ctools">
     <div class="segs" role="tablist" aria-label="Open conversations">
@@ -293,7 +304,7 @@
         <Tab on={a.key === tabs?.on} title={a.preview || "A new conversation"} onselect={() => { if (a.key !== tabs?.on) select(a.key); }}
           onclose={mine.length > 1 || closable || a.session ? () => post("tab/close", { key: a.key }) : undefined}
           closeLabel="Close this tab (the conversation stays in the history, and keeps working if it is)">
-          {#if a.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if a.busy}<span class="spin"></span>{:else if a.unread}<span class="cunread" title="Finished"></span>{/if}<span class="ctname">{nameOf(a.session)}</span>
+          {#if a.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if a.busy}<span class="spin"></span>{:else if a.unread}<span class="cunread" title="Finished"></span>{/if}{#if a.copy}<span class="cmark" title="Works in its own copy of the project">{@render copyMark()}</span>{/if}<span class="ctname">{nameOf(a.session)}</span>
         </Tab>
       {/each}
     </div>
@@ -332,6 +343,7 @@
             <span class="cst">{s.title}<span class="muted cwhen">{" · "}{s.asking ? "waiting for you" : s.busy ? "working" : ago(s.at)}{s.branch ? " · " + s.branch : ""}{s.here ? "" : " · terminal"}</span></span>
             {#if s.preview}<span class="muted cprev">{s.preview}</span>{/if}
           </button>
+          {#if s.copy}<span class="cmark muted" title="Has changes to bring in">{@render copyMark()}</span>{/if}
           {#if s.busy || s.asking}<span class="cstate" class:asking={s.asking}>{#if s.asking}!{:else}<span class="spin"></span>{/if}</span>{/if}
           {#if !s.busy && !agents.some((a) => a.session === s.id && a.tab != null)}
             <button class="cdel" onclick={() => remove(s.id)} title="Delete this conversation for good (Claude Code's copy too)" aria-label="Delete this conversation">
@@ -377,6 +389,38 @@
     {/each}
   </div>
   <form class="composer" onsubmit={(e) => { e.preventDefault(); send(); }}>
+    <!-- its own copy of the project: what it changed there, to bring into your files -->
+    {#if own && (own.doing || own.files.length || busy)}
+      <div class="ccopy" class:clash={own.clash.length > 0}>
+        <div class="ccopyh">
+          {#if own.doing}<span class="spin"></span><span class="ccopyt muted">{own.doing}…</span>
+          {:else if own.status === "discarded"}<span class="ccopyt muted">discarded {own.files.length} file{own.files.length === 1 ? "" : "s"}</span>
+            <span class="grow"></span><button type="button" class="ccopyb" onclick={() => onCopy("undo")}>Undo</button>
+          {:else}
+            <button type="button" class="ccopyt" disabled={!own.files.length} aria-expanded={copyOpen} onclick={() => (copyOpen = !copyOpen)} title="What it changed in its own copy of the project. Your files don't have it yet.">
+              {@render copyMark()}
+              <span>{own.clash.length ? `${own.clash.length} file${own.clash.length > 1 ? "s" : ""} clash${own.clash.length > 1 ? "" : "es"}` : !own.files.length ? "own copy" : `${own.files.length} file${own.files.length > 1 ? "s" : ""}${busy ? " so far" : " to bring in"}`}</span>
+              {#if own.files.length}<span class="gnum"><i class="a">+{added}</i>{#if removed}<i class="d">−{removed}</i>{/if}</span><span class="chev muted" aria-hidden="true">{copyOpen ? "▾" : "▸"}</span>{/if}
+            </button>
+            <span class="grow"></span>
+            {#if !busy && own.files.length}
+              <button type="button" class="ccopyb" disabled={background.length > 0} onclick={() => onCopy("discard")} title="Throw its changes away (you can undo it until your next message)">Discard</button>
+              {#if own.clash.length}<button type="button" class="commitbtn" onclick={() => onCopy("fix")} title="Merges your files into its copy, and asks the agent to resolve what clashes">Ask it to fix</button>
+              {:else}<button type="button" class="commitbtn" disabled={background.length > 0} onclick={() => onCopy("bring")} title={background.length ? "Its background jobs are still running" : "Put its changes into your files, not committed. Its copy is then deleted."}>Bring in</button>{/if}
+            {/if}
+          {/if}
+        </div>
+        {#if copyErr}<div class="bad ccopye">{copyErr}</div>{/if}
+        {#if copyOpen && own.status === "open" && own.files.length}
+          <div class="ccopyl">
+            {#each own.files as f (f.path)}
+              <div class="gitrow"><button type="button" class="gitfile" title="What it changed in {f.path}" onclick={() => openCopyDiff(own!.id, f.path)}><span class="mark {f.st}">{f.st}</span><span class="gname" class:gdel={f.st === "D"}>{f.path.split("/").pop()}</span><span class="gdir">{f.path.split("/").slice(0, -1).join("/")}</span>
+                {#if own.clash.includes(f.path)}<span class="bad cclash">clashes</span>{/if}<span class="gnum"><i class="a">+{f.added}</i>{#if f.removed}<i class="d">−{f.removed}</i>{/if}</span></button></div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
     <!-- what the agent left running in the background, until it ends -->
     {#if background.length}
       <div class="cbg">

@@ -237,14 +237,14 @@ export const cur = () => ui.tabs[ui.active];
 export const mapTab = () => ui.tabs[0] as Extract<Tab, { kind: "map" }>;
 
 export function saveTabs() {
-  store.set("cockpit-tabs-" + S.project, JSON.stringify(ui.tabs.slice(1).map((t) => (t.kind === "file" ? { kind: "file", path: t.path } : t))));
+  store.set("cockpit-tabs-" + S.project, JSON.stringify(ui.tabs.slice(1).filter((t) => t.kind !== "copy").map((t) => (t.kind === "file" ? { kind: "file", path: t.path } : t))));
   store.set("cockpit-active-" + S.project, String(ui.active));
 }
 
 const sameTab = (a: Tab, b: Tab) => a.kind === b.kind && (a.kind === "file" ? a.path === (b as any).path : a.kind === "commit" ? a.sha === (b as any).sha && a.project === (b as any).project
-  : a.kind === "diff" ? a.path === (b as any).path && a.staged === (b as any).staged : true);
+  : a.kind === "diff" ? a.path === (b as any).path && a.staged === (b as any).staged : a.kind === "copy" ? a.path === (b as any).path && a.id === (b as any).id : true);
 // A tab's key and label, for the tab bar and the address.
-export const tabKey = (t: Tab) => (t.kind === "map" ? "map" : t.kind === "guardrails" ? "guardrails" : t.kind === "mrs" ? "mrs:" + (t.project ?? "") : t.kind === "file" ? "f:" + t.path : t.kind === "commit" ? "c:" + (t.project ? t.project + ":" : "") + t.sha : (t.staged ? "s:" : "d:") + t.path);
+export const tabKey = (t: Tab) => (t.kind === "map" ? "map" : t.kind === "guardrails" ? "guardrails" : t.kind === "mrs" ? "mrs:" + (t.project ?? "") : t.kind === "file" ? "f:" + t.path : t.kind === "copy" ? "y:" + t.id + t.path : t.kind === "commit" ? "c:" + (t.project ? t.project + ":" : "") + t.sha : (t.staged ? "s:" : "d:") + t.path);
 // Open (or focus) a tab next to the current one. Old file tabs make room past 14.
 export function openTab(spec: Tab) {
   ui.home = false;
@@ -266,6 +266,9 @@ export const openGuardrails = () => openTab({ kind: "guardrails" });
 export const openMrs = (project?: string) => openTab({ kind: "mrs", ...(project ? { project } : {}) });
 // A changed file's diff: staged (index against HEAD) or not (working tree against the index).
 export const openDiff = (path: string, staged: boolean) => openTab({ kind: "diff", path, staged });
+// Counts what agents' copies change, so an open diff of one is read again.
+export const copyRev = $state({ n: 0 });
+export const openCopyDiff = (id: string, path: string) => openTab({ kind: "copy", id, path });
 // Files with unsaved changes in the editor (FileEditor.svelte keeps the buffers).
 export const dirtyFiles = new SvelteSet<string>();
 

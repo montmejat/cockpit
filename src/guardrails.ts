@@ -108,6 +108,14 @@ export function trust(root: string, g: Guardrails) {
   writeFileSync(trustFile(), JSON.stringify(all, null, 1) + "\n");
 }
 
+// A folder that is gone.
+export function untrust(root: string) {
+  const all = trusted(), at = [root, where(root)].filter((k) => k in all);
+  if (!at.length) return;
+  for (const k of at) delete all[k];
+  writeFileSync(trustFile(), JSON.stringify(all, null, 1) + "\n");
+}
+
 // ---- running the checks ----------------------------------------------------------------------
 
 const resultsFile = (project: string) => join(outDir(project), "guardrails.json");

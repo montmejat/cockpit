@@ -35,13 +35,13 @@ export function otherOf(ws: Workspace | null, file: unknown) {
 
 // Another project's .cockpit/ against its code, by the check-arch command (its own index, cached on
 // disk, rebuilt only if the code changed), so this server neither indexes it nor waits on it.
-function archProblems(path: string, name: string): Promise<{ where: string; problem: string }[]> {
+export function archProblems(path: string, name: string, env: Record<string, string> = {}): Promise<{ where: string; problem: string }[]> {
   return new Promise((done) => {
-    execFile(process.execPath, ["--import", "tsx", "src/check-arch.ts", path], { cwd: COCKPIT, maxBuffer: 16 << 20, timeout: 300_000 }, (err, out) => {
+    execFile(process.execPath, ["--import", "tsx", "src/check-arch.ts", path], { cwd: COCKPIT, maxBuffer: 16 << 20, timeout: 300_000, env: { ...process.env, ...env } }, (err, out) => {
       if (err && (err as any).code !== 1) { done([]); return; } // it couldn't run: nothing to send back
       done(String(out).split("\n").filter((l) => l.startsWith("- ")).map((l) => {
         const i = l.indexOf(": ");
-        return { where: `${name}: ${l.slice(2, i)}`, problem: l.slice(i + 2) };
+        return { where: (name ? name + ": " : "") + l.slice(2, i), problem: l.slice(i + 2) };
       }));
     });
   });
@@ -55,6 +55,10 @@ const fileOf = (i: HookInput) => i.tool_input?.file_path ?? i.tool_input?.notebo
 export function turnChecks(o: {
   root: string; project: string; index: Pick<ReturnType<typeof createIndex>, "fresh">;
   workspace: () => Workspace | null; note: Note; onChecks?: () => void;
+  // .cockpit/ against the code of `root`, when it isn't the folder `index` is of (an agent's copy).
+  archHere?: () => Promise<{ where: string; problem: string }[]>;
+  // Files may have changed: the agent used an edit tool or a shell command.
+  onEdit?: () => void;
 }) {
   const { root, project, note } = o;
   // Per turn.
@@ -115,7 +119,7 @@ export function turnChecks(o: {
     const here = existsSync(join(root, ARCH_DIR));
     if (!(here || there.length) || rounds >= 3) return null;
     const problems = [
-      ...(here ? checkArch(loadArch(root), await o.index.fresh()) : []),
+      ...(here ? (o.archHere ? await o.archHere() : checkArch(loadArch(root), await o.index.fresh())) : []),
       ...(await Promise.all(there.map(([path, x]) => archProblems(path, x.name)))).flat(),
     ];
     if (!problems.length) return null;
@@ -175,10 +179,12 @@ export function turnChecks(o: {
       const before = shells.get(i.tool_use_id ?? "");
       if (!before) return;
       shells.delete(i.tool_use_id!);
+      o.onEdit?.();
       if (i.tool_input?.run_in_background) kept.push(before);
       else await readShell(i, before);
     },
     afterEdit(i: HookInput) {
+      o.onEdit?.();
       const f = fileOf(i), p = otherOf(o.workspace(), f), at = p?.path ?? root;
       if (!p) edited = true;
       try { turnTool({ ...i, cwd: at }); } catch {}

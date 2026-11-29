@@ -15,11 +15,14 @@
 // Showing another tab or closing one leaves its agent running, and the page gets a short list of
 // them (working, waiting for you). An agent that finishes its turn out of sight, with nothing left
 // running in the background, is put away (its process ends); its next message resumes its session.
+//
+// An agent that starts a turn while another works in the owner's files gets its own copy of the
+// project (copies.ts): its process runs there, and the chat offers to bring its changes in.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  createSdkMcpServer, deleteSession, getSessionMessages, listSessions, query, tool,
+  createSdkMcpServer, deleteSession, getSessionInfo, getSessionMessages, listSessions, query, tool,
   type Query, type SDKMessage, type SDKUserMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
@@ -30,25 +33,31 @@ import type { Terminals } from "./term.ts";
 import { workspaceBrief, type Workspace } from "./workspace.ts";
 import { brief } from "./chat-brief.ts";
 import { attachedBlock, describe, itemsFromTranscript, now, streamItems, type Attached, type Image, type Item } from "./chat-items.ts";
-import { turnChecks } from "./chat-turn.ts";
+import { archProblems, turnChecks } from "./chat-turn.ts";
+import { checksName, createCopies, type Copy, type CopyFile } from "./copies.ts";
+import { detectLang } from "./indexer.ts";
 import { createUsage } from "./chat-usage.ts";
 
 export { IMAGE_TYPES, type Image, type Item } from "./chat-items.ts";
 type Context = { used: number; max: number } | null;
 // Every agent cockpit holds: the ones in tabs, and those working in none. `key` names it (a new
 // conversation has no session yet). `pane`: the pane showing it, if one does; `tab`: the pane it has
-// a tab in. `unread`: it finished while no pane showed it.
-export type AgentInfo = { key: number; session: string | null; busy: boolean; asking: boolean; unread: boolean; preview: string; pane: number | null; tab: number | null };
+// a tab in. `unread`: it finished while no pane showed it. `copy`: it has
+// its own copy of the project.
+export type AgentInfo = { key: number; session: string | null; busy: boolean; asking: boolean; unread: boolean; copy: boolean; preview: string; pane: number | null; tab: number | null };
+// What a conversation's copy holds, for its pane. `clash`: files that clashed when last brought in.
+// `doing`: an operation on it is under way.
+export type CopyView = { id: string; status: "open" | "discarded"; files: CopyFile[]; clash: string[]; doing: string } | null;
 // Each pane's tabs, in order, and the one it shows (agents' keys).
 export type Tabs = { pane: number; keys: number[]; on: number }[];
 // What a pane shows: its conversation, whole.
 // A job the agent left running in the background (a shell command, a subagent), and since when.
 export type Background = { id: string; description: string; type: string; since: string };
-type PaneSnap = { pane: number; key: number; items: Item[]; busy: boolean; background: Background[]; model: string; models: string[]; context: Context; session: string | null };
+type PaneSnap = { pane: number; key: number; items: Item[]; busy: boolean; background: Background[]; model: string; models: string[]; context: Context; session: string | null; copy: CopyView };
 type Event =
   | { type: "item"; pane: number; item: Item }
   | { type: "delta"; pane: number; id: string; text: string } // more text for a streamed reply
-  | { type: "state"; pane: number; busy: boolean; background: Background[]; model: string; context: Context; session: string | null }
+  | { type: "state"; pane: number; busy: boolean; background: Background[]; model: string; context: Context; session: string | null; copy: CopyView }
   | { type: "pane" } & PaneSnap // a pane now shows another conversation
   | { type: "panes"; ids: number[] } // panes split or closed, top to bottom
   | { type: "agents"; agents: AgentInfo[]; tabs: Tabs }
@@ -98,6 +107,22 @@ function cockpitTools(terms: Terminals, review: () => Promise<string>) {
   });
 }
 
+// What the agent is told when it moves between the owner's files and a copy of them. Starts with
+// "<", which the chat doesn't show (chat-items.ts).
+export function placeNote(root: string, at: string, was: string, left: string) {
+  return "<cockpit-place>\n" + (at !== root
+    ? `You work in your own copy of the project from now on: ${at}. Another agent is working in the owner's files (${root}). The copy holds the owner's files as they are now. Where earlier messages name a path under ${root}, use the same path under ${at}. Don't commit, stash or make branches: the owner brings your files in.`
+    : `Your copy of the project (${was}) is gone: ${left || "it isn't needed any more"}. You work in the owner's files now: ${root}. They are the same files: where earlier messages name a path under ${was}, use the same path under ${root}.`) + "\n</cockpit-place>";
+}
+
+// Why a tool call of an agent in a copy may not run: it names the owner's files, which the copy
+// stands in for. Null when it doesn't.
+export function outside(root: string, copy: string, input: any): string | null {
+  const named = [input?.file_path, input?.notebook_path, input?.path, input?.command].filter((x) => typeof x === "string");
+  const at = new RegExp(root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![\\w-])(?!\\.[\\w-])");
+  return named.some((x) => at.test(x)) ? `${root} is the owner's, and another agent is working there. You work in your own copy: use ${copy} in its place.` : null;
+}
+
 // `workspace`: the workspace this project is viewed in, if any (workspace.ts). `review`: the review
 // in progress and its discussions, as text (project-server.ts). `run`: Claude Code (tests give their own).
 export function createChat(root: string, project: string, terms: Terminals, index: ReturnType<typeof createIndex>, onChecks?: () => void, workspace: () => Workspace | null = () => null,
@@ -131,6 +156,10 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     return { last: 0, of: {} };
   })();
   let model: string = MODELS.includes(meta.model) ? meta.model : DEFAULT_MODEL;
+  const copies = createCopies(root, project);
+  // Conversations that began in a copy: once it is gone, Claude Code no longer lists them as the project's.
+  const inCopiesFile = join(dir, "in-copies.json");
+  const inCopies = new Set<string>((() => { try { return JSON.parse(readFileSync(inCopiesFile, "utf8")); } catch { return []; } })());
   const listeners = new Set<(e: Event) => void>();
   const emit = (e: Event) => { for (const l of listeners) l(e); };
 
@@ -148,7 +177,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
   const snap = (p: Pane): PaneSnap => ({ pane: p.id, ...p.agent.snapshot() });
   const saveMeta = () => writeFileSync(metaFile, JSON.stringify({ sessions: panes.map((p) => p.agent.session), tabs: panes.map((p) => p.tabs.map((a) => a.session)), model }));
   const info = (): AgentInfo[] => agents.map((a) => ({
-    key: a.key, session: a.session, busy: a.working, asking: a.asking(), unread: a.unread, preview: a.preview(),
+    key: a.key, session: a.session, busy: a.working, asking: a.asking(), unread: a.unread, copy: a.hasCopy, preview: a.preview(),
     pane: panes.find((p) => p.agent === a)?.id ?? null, tab: tabOf(a)?.id ?? null,
   }));
   const tabs = (): Tabs => panes.map((p) => ({ pane: p.id, keys: p.tabs.map((a) => a.key), on: p.agent.key }));
@@ -164,8 +193,10 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     let session = startSession;
     let items: Item[] = from;
     let context: Context = null;
+    let left = ""; // what became of the last copy it worked in
+    let told = root; // where the agent knows it works: told with the next message when that changed
     if (session) {
-      try { if (existsSync(fileOf(session))) ({ items, context } = { context: null, ...JSON.parse(readFileSync(fileOf(session), "utf8")) }); } catch {}
+      try { if (existsSync(fileOf(session))) ({ items, context, left, told } = { context: null, left: "", told: root, ...JSON.parse(readFileSync(fileOf(session), "utf8")) }); } catch {}
       // a question the server stopped on can't be answered any more
       items = items.map((x) => (x.kind === "ask" && x.status === "waiting" ? { ...x, status: "expired" } : x));
     }
@@ -174,6 +205,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     let q: Query | null = null;
     let box: ReturnType<typeof inbox> | null = null;
     let abort: AbortController | null = null;
+    let preparing: (() => void)[] | null = null; // messages waiting for its place to be ready
     const waiting = new Map<string, (allow: boolean) => void>();
     let ws: Workspace | null = null; // the workspace its session started in
     let seq = 0; // for item ids made here (notes): two in the same millisecond must not collide
@@ -181,17 +213,17 @@ export function createChat(root: string, project: string, terms: Terminals, inde
 
     const shown = () => isShown(self);
     // To each pane showing this conversation (usually one, none when it works out of sight).
-    const toPanes = (e: { type: "item"; item: Item } | { type: "delta"; id: string; text: string } | { type: "state"; busy: boolean; background: Background[]; model: string; context: Context; session: string | null }) => {
+    const toPanes = (e: { type: "item"; item: Item } | { type: "delta"; id: string; text: string } | { type: "state"; busy: boolean; background: Background[]; model: string; context: Context; session: string | null; copy: CopyView }) => {
       for (const p of panes) if (p.agent === self) emit({ ...e, pane: p.id } as Event);
     };
     let saveTimer: NodeJS.Timeout | null = null;
     const flush = () => {
       if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-      if (session) writeFileSync(fileOf(session), JSON.stringify({ items, context }));
+      if (session) writeFileSync(fileOf(session), JSON.stringify({ items, context, left, told }));
       if (tabOf(self)) saveMeta();
     };
     const save = () => { if (!saveTimer) saveTimer = setTimeout(flush, 300); };
-    const state = () => { toPanes({ type: "state", busy, background, model, context, session }); agentsChanged(); };
+    const state = () => { toPanes({ type: "state", busy, background, model, context, session, copy: copyView() }); agentsChanged(); };
     const put = (item: Item) => {
       const i = items.findIndex((x) => x.id === item.id);
       if (i >= 0) items[i] = item; else items.push(item);
@@ -201,8 +233,82 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     };
     const get = (id: string) => items.find((x) => x.id === id);
     const note = (text: string, more: Partial<Item> = {}) => put({ id: uid("note"), kind: "note", at: now(), text, ...more });
-    const stream = streamItems(root, { put, get, delta: (id, text) => toPanes({ type: "delta", id, text }) });
-    const turn = turnChecks({ root, project, index, workspace: () => ws, note, onChecks });
+    const stream = streamItems(() => at, { put, get, delta: (id, text) => toPanes({ type: "delta", id, text }) });
+    const turnIn = (c: Copy | null) => turnChecks(!c ? { root, project, index, workspace: () => ws, note, onChecks } : {
+      root: c.dir, project: checksName(project, c.id), index, workspace: () => ws, note, onEdit: lookSoon,
+      // Where indexing is quick; else it is checked at the next turn after the changes came in.
+      archHere: async () => (["ts", "zig"].includes(detectLang(c.dir) ?? "") ? archProblems(c.dir, "", { COCKPIT_STATE: copyState(c) }) : []),
+    });
+    let turn = turnIn(null);
+
+    // ---- its own copy of the project ----
+    let copy: Copy | null = copies.of(session);
+    let clash: string[] = [], doing = "";
+    let at = root; // where its process runs
+    let canceled = false; // stopped while its turn was being prepared
+    let lookTimer: NodeJS.Timeout | null = null;
+    const copyState = (c: Copy) => join(c.dir, "..", "state");
+    const copyView = (): CopyView => (copy ? { id: copy.id, status: copy.status, files: copy.files, clash, doing } : doing ? { id: "", status: "open", files: [], clash: [], doing } : null);
+    // What it changed so far, while it works.
+    function lookSoon() {
+      lookTimer ??= setTimeout(() => {
+        lookTimer = null;
+        const c = copy;
+        if (c) copies.look(c).then(() => { if (copy === c) state(); }, () => {});
+      }, 800);
+    }
+    // Where its next turn runs, when that isn't settled already: its copy, if it has one, or a new one
+    // while another agent works in the owner's files. Null: where it is.
+    function place(): Promise<void> | null {
+      const other = agents.some((a) => a !== self && a.busy && a.at === root);
+      // its background jobs run where it is, and would end with its process
+      if (background.length && (at === root || copy?.live)) return null;
+      if (!copy && !other && at === root) return null;
+      if (copy?.status === "open" && copy.live && at === copy.dir) return null;
+      return (async () => {
+        if (copy?.status === "discarded") { const c = copy; copy = null; left = "its changes were thrown away"; await copies.remove(c); }
+        if (copy) { doing = "opening its copy"; state(); await copies.revive(copy); }
+        else if (other) {
+          doing = "making a copy"; state();
+          copy = await copies.create(session);
+          note("Another agent is working in your files, so this one works in its own copy of the project. You can bring its changes in when it's done.");
+        }
+      })().catch((e) => {
+        if (copy) throw e; // its work is in there: not in the owner's files behind its back
+        note("Couldn't make it a copy of the project, so it works in your files, beside the other agent: " + String(e?.message ?? e));
+      }).then(() => {
+        const to = copy?.dir ?? root;
+        if (q && at !== to) halt();
+        if (at !== to) { at = to; turn = turnIn(copy); }
+      }).finally(() => { doing = ""; });
+    }
+    // The end of its turn: a copy with nothing in it goes.
+    async function settle() {
+      const c = copy;
+      if (!c || busy) return;
+      try {
+        const files = await copies.look(c);
+        if (copy !== c || busy || background.length) return;
+        if (!files.length) await letGo(c);
+      } catch (e) { note("Couldn't read its copy: " + String((e as Error)?.message ?? e), { error: true }); }
+      state();
+    }
+    // Its copy, deleted: its process ran there, and the next turn is in the owner's files.
+    async function letGo(c: Copy, how = "it had no changes") {
+      halt();
+      left = how; save();
+      copy = null; clash = []; at = root; turn = turnIn(null);
+      await copies.remove(c);
+    }
+    async function onCopy(what: string, f: (c: Copy) => Promise<void>) {
+      const c = copy;
+      if (!c || doing) return;
+      if (busy || background.length) throw new Error("its agent is still working");
+      doing = what; state();
+      try { await f(c); }
+      catch (e) { note(String((e as Error)?.message ?? e), { error: true }); }
+      finally { doing = ""; state(); }
+    }
 
     // A conversation cockpit hasn't measured yet: its size from the last reply's token counts, out
     // of the window the model had then (from the session's own record, else the model's usual one).
@@ -236,7 +342,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       q = run({
         prompt: box,
         options: {
-          cwd: root,
+          cwd: at,
           model,
           permissionMode: "auto",
           includePartialMessages: true,
@@ -247,14 +353,14 @@ export function createChat(root: string, project: string, terms: Terminals, inde
           // workspace's SYSTEM.md; the brief says what each project is. Read when a conversation
           // starts, so a change to the workspace shows from the next one.
           ...(ws ? { additionalDirectories: [...ws.projects.filter((p) => !p.here).map((p) => p.path), ws.dir] } : {}),
-          systemPrompt: { type: "preset", preset: "claude_code", append: brief(root) + (ws ? "\n\n" + workspaceBrief(ws, COCKPIT) : "") },
+          systemPrompt: { type: "preset", preset: "claude_code", append: brief(root, copy && at === copy.dir ? { dir: at, state: copyState(copy) } : undefined) + (ws ? "\n\n" + workspaceBrief(ws, COCKPIT) : "") },
           disallowedTools: ["AskUserQuestion"], // the agent asks in the chat instead
           mcpServers: { cockpit: cockpitTools(terms, review) },
           allowedTools: ["mcp__cockpit__terminals", "mcp__cockpit__review_threads"],
           ...(session ? { resume: session } : {}),
           canUseTool: async (tool, input, { signal, decisionReason }) => {
             const id = "ask-" + Math.random().toString(36).slice(2, 10);
-            put({ id, kind: "ask", at: now(), tool, ...describe(root, tool, input), reason: decisionReason ?? null, status: "waiting" });
+            put({ id, kind: "ask", at: now(), tool, ...describe(at, tool, input), reason: decisionReason ?? null, status: "waiting" });
             let expired = false;
             const allow = await new Promise<boolean>((res) => {
               signal.addEventListener("abort", () => res(false));
@@ -271,6 +377,11 @@ export function createChat(root: string, project: string, terms: Terminals, inde
           hooks: {
             UserPromptSubmit: [{ hooks: [async (i) => { turn.begin(i as HookInput); return {}; }] }],
             PreToolUse: [
+              // In its copy, the owner's own files are out of bounds (earlier messages name them).
+              { hooks: [async (i) => {
+                const no = at !== root && outside(root, at, (i as HookInput).tool_input);
+                return no ? { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: no } } : {};
+              }] },
               { matcher: EDITS, hooks: [async (i) => { turn.beforeEdit(i as HookInput); return {}; }] },
               { matcher: "Bash", hooks: [async (i) => { await turn.beforeShell(i as HookInput); return {}; }] },
             ],
@@ -293,7 +404,12 @@ export function createChat(root: string, project: string, terms: Terminals, inde
         if (cur !== q) return; // stopped
         const mm = m as any;
         if (mm.type === "system" && mm.subtype === "init") {
-          if (session !== mm.session_id) { session = mm.session_id; state(); }
+          if (session !== mm.session_id) {
+            session = mm.session_id;
+            if (copy) copies.setSession(copy, mm.session_id);
+            if (at !== root) { inCopies.add(mm.session_id); writeFileSync(inCopiesFile, JSON.stringify([...inCopies])); }
+            state();
+          }
           save();
           continue;
         }
@@ -318,16 +434,19 @@ export function createChat(root: string, project: string, terms: Terminals, inde
           plan.forget();
           // Done while you look elsewhere: put away (its next message resumes the session). Not while
           // it has jobs in the background: they'd die with it, and their end wakes it for another reply.
-          if (!shown()) putAway(self);
-          else void measure();
+          const measured = shown() ? measure() : Promise.resolve();
+          if (copy) void measured.then(settle).then(() => putAway(self)); // settling may end its process
+          else putAway(self);
         }
       }
     }
 
+    // Its process ends (the next message starts another, on the same session).
+    function halt() { abort?.abort(); q = null; box = null; background = []; }
     function stop() {
       for (const r of waiting.values()) r(false);
-      abort?.abort();
-      q = null; box = null; busy = false; background = [];
+      halt();
+      busy = false;
     }
 
     const self = {
@@ -337,6 +456,9 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       // Working, or has jobs running in the background: ending its process would end them.
       get working() { return busy || background.length > 0; },
       get unread() { return unread; },
+      get at() { return at; },
+      get hasCopy() { return copy?.status === "open" && copy.files.length > 0 || at !== root; },
+      copyId: () => copy?.id ?? null,
       seen() { unread = false; },
       // A new conversation nothing was said in.
       get blank() { return !session && !items.length && !busy; },
@@ -344,23 +466,62 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       asking: () => items.some((x) => x.kind === "ask" && x.status === "waiting"),
       // Its first message, for the list of running agents (a new one isn't in Claude Code's list yet).
       preview: () => String(items.find((x) => x.kind === "user")?.text ?? "").slice(0, 200),
-      snapshot: () => ({ key, items, busy, background, model, models: MODELS, context, session }),
+      snapshot: () => ({ key, items, busy, background, model, models: MODELS, context, session, copy: copyView() }),
       send(text: string, images: Image[], attached: Attached[] = []) {
         put({ id: uid("u"), kind: "user", at: now(), text, ...(images.length ? { thumbs: images.map((i) => i.thumb) } : {}), ...(attached.length ? { chips: attached.map((a) => a.label) } : {}) });
-        if (!q) start();
-        const content = images.length || attached.length
-          ? [
-              ...attached.map((a) => ({ type: "text" as const, text: attachedBlock(a) })),
-              ...images.map((i) => ({ type: "image" as const, source: { type: "base64" as const, media_type: i.media, data: i.data } })),
-              ...(text.trim() ? [{ type: "text" as const, text }] : []),
-            ]
-          : text;
-        box!.push({ type: "user", message: { role: "user", content }, parent_tool_use_id: null } as SDKUserMessage);
+        const push = () => {
+          // Where it works moved since its last message. Said in a message, since a resumed session keeps
+          // to what it was told before (a new one has it from the brief).
+          const moved = told !== at && session ? placeNote(root, at, told, left) : null;
+          if (told !== at) { told = at; save(); }
+          const content = moved || images.length || attached.length
+            ? [
+                ...(moved ? [{ type: "text" as const, text: moved }] : []),
+                ...attached.map((a) => ({ type: "text" as const, text: attachedBlock(a) })),
+                ...images.map((i) => ({ type: "image" as const, source: { type: "base64" as const, media_type: i.media, data: i.data } })),
+                ...(text.trim() ? [{ type: "text" as const, text }] : []),
+              ]
+            : text;
+          if (!q) start();
+          box!.push({ type: "user", message: { role: "user", content }, parent_tool_use_id: null } as SDKUserMessage);
+        };
+        if (preparing) { preparing.push(push); return; } // after the message its place is being prepared for
+        const ready = busy ? null : place();
         busy = true;
         state();
+        if (!ready) return push();
+        const wait = preparing = [push];
+        canceled = false;
+        ready.then(() => { if (canceled) throw null; for (const f of wait) f(); })
+          .catch((e) => { busy = false; if (e) note(String(e?.message ?? e), { error: true }); })
+          .finally(() => { preparing = null; state(); if (!busy) void settle(); });
       },
+      // Its changes, into the owner's files. All of them, or none if some clash.
+      bring: () => onCopy("bringing in", async (c) => {
+        const r = await copies.bring(c);
+        clash = r.clash;
+        if (clash.length) return note(r.unresolved
+          ? `Not brought in: ${clash.join(", ")} still ${clash.length > 1 ? "have" : "has"} conflict markers.`
+          : `Not brought in: your files changed in the same places (${clash.join(", ")}). Nothing of yours was touched.`, { error: true });
+        await letGo(c, "its changes are in the owner's files now");
+        note(`Brought in: ${r.files.length} file${r.files.length === 1 ? "" : "s"}, not committed.`, r.files.length ? { detail: r.files.map((f) => `${f.st} ${f.path}`).join("\n") } : {});
+      }),
+      discard: () => onCopy("discarding", async (c) => { halt(); at = root; turn = turnIn(null); clash = []; await copies.discard(c); }),
+      undo: () => onCopy("restoring", (c) => copies.undo(c)),
+      // The owner's changes merged into its copy, then the agent is asked to sort out what clashes.
+      async fix() {
+        let files: string[] | null = null;
+        await onCopy("merging your changes", async (c) => { files = await copies.merge(c); clash = []; });
+        const f = files as string[] | null;
+        if (f) self.send(f.length
+          ? `My files changed in the same places as yours. I merged mine into your copy; these clash: ${f.join(", ")}. Most have conflict markers (a file one of us deleted doesn't). Resolve each one so that both changes keep their intent, remove the markers, then check that it works.`
+          : "I merged my latest changes into your copy. Check that your work still fits with them.", []);
+      },
+      // Its tab closed: the folder goes, its work stays with the conversation.
+      async park() { if (copy?.live && !busy && !background.length) { const c = copy; halt(); at = root; await copies.park(c).catch((e) => console.error("copy " + c.id + ": " + e)); } },
+      copy: () => copy,
       answer(id: string, allow: boolean) { const r = waiting.get(id); r?.(allow); return !!r; },
-      async interrupt() { for (const r of waiting.values()) r(false); await q?.interrupt().catch(() => {}); },
+      async interrupt() { canceled = true; for (const r of waiting.values()) r(false); await q?.interrupt().catch(() => {}); },
       async setModel(m: string) { await q?.setModel(m).catch(() => {}); },
       stop, flush, estimate,
     };
@@ -374,7 +535,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     if (!a.working) {
       a.flush(); a.stop();
       const i = agents.indexOf(a);
-      if (i >= 0 && !tabOf(a)) agents.splice(i, 1);
+      if (!tabOf(a)) { if (i >= 0) agents.splice(i, 1); void a.park(); }
     }
     agentsChanged();
   }
@@ -412,6 +573,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     panes.push({ id: ++paneSeq, tabs: its, agent: on });
     void on.estimate();
   });
+  void copies.sweep(new Set(agents.flatMap((a) => a.session ?? []))).catch((e) => console.error("copies: " + e));
   const panesChanged = () => { saveMeta(); emit({ type: "panes", ids: panes.map((p) => p.id) }); agentsChanged(); };
 
   return {
@@ -432,7 +594,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       model = m;
       await Promise.all(panes.map((p) => p.agent.setModel(m)));
       saveMeta();
-      for (const p of panes) { const { busy, background, context, session } = p.agent.snapshot(); emit({ type: "state", pane: p.id, busy, background, model, context, session }); }
+      for (const p of panes) { const { busy, background, context, session, copy } = p.agent.snapshot(); emit({ type: "state", pane: p.id, busy, background, model, context, session, copy }); }
     },
     usage: plan.usage,
     // The project's Claude Code sessions, newest first: cockpit's and ones run elsewhere. Each is
@@ -441,6 +603,9 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     // once and kept (numbers.json): deleting a conversation leaves a gap, it doesn't renumber the others.
     async sessions() {
       const list = await listSessions({ dir: root, limit: 500 });
+      const listed = new Set(list.map((s) => s.sessionId));
+      for (const id of inCopies) if (!listed.has(id)) { const s = await getSessionInfo(id).catch(() => undefined); if (s) list.push(s); }
+      list.sort((a, b) => b.lastModified - a.lastModified);
       const born = (s: (typeof list)[number]) => s.createdAt ?? s.lastModified;
       let added = false;
       for (const s of [...list].sort((a, b) => born(a) - born(b)))
@@ -452,7 +617,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
           id: s.sessionId, n, title: `Chat ${n}`,
           preview: s.firstPrompt || s.summary || "", at: s.lastModified,
           branch: s.gitBranch ?? null, here: SESSION_ID.test(s.sessionId) && existsSync(fileOf(s.sessionId)),
-          busy: !!a?.working, asking: !!a?.asking(),
+          busy: !!a?.working, asking: !!a?.asking(), copy: a ? a.hasCopy : copies.of(s.sessionId)?.status === "open",
         };
       });
     },
@@ -464,7 +629,9 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       if (a && tabOf(a)) throw new Error("that conversation is open: close its tab first");
       if (a?.working) throw new Error("its agent is working: stop it first");
       if (a) putAway(a);
-      await deleteSession(id, { dir: root });
+      for (const c of copies.list()) if (c.session === id) await copies.remove(c);
+      if (inCopies.delete(id)) writeFileSync(inCopiesFile, JSON.stringify([...inCopies]));
+      await deleteSession(id).catch(() => deleteSession(id, { dir: root }));
       rmSync(f, { force: true });
       delete numbers.of[id]; // its number stays used (numbers.last)
       writeFileSync(numbersFile, JSON.stringify(numbers));
@@ -476,7 +643,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       const held = () => agents.find((x) => x.session === id);
       let a = held();
       if (!a) {
-        const from = existsSync(fileOf(id)) ? [] : itemsFromTranscript(root, await getSessionMessages(id, { dir: root }));
+        const from = existsSync(fileOf(id)) ? [] : itemsFromTranscript(root, await getSessionMessages(id, inCopies.has(id) ? {} : { dir: root }));
         a = held() ?? agent(id, from); // opened by another click meanwhile
       }
       const p = tabOf(a) ?? paneOf(pane);
@@ -506,6 +673,19 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       putAway(a);
       saveMeta();
       agentsChanged();
+    },
+    // A conversation's copy of the project: what to do with its changes, and one file's.
+    async copy(pane: unknown, what: unknown) {
+      const a = paneOf(pane).agent;
+      if (what === "bring") await a.bring();
+      else if (what === "discard") await a.discard();
+      else if (what === "undo") await a.undo();
+      else if (what === "fix") await a.fix();
+      else throw new Error("what to do with the copy?");
+    },
+    async copyDiff(id: string, path: string) {
+      const c = copies.list().find((x) => x.id === id);
+      return c ? { path, patch: await copies.diff(c, path), note: "no changes" } : { path, patch: "", note: "That copy is gone: its changes were brought in, or discarded." };
     },
     // Split: a new pane below the others, on a fresh conversation.
     split() {

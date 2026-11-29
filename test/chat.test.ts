@@ -1,24 +1,26 @@
 // The chat's tabs, and when an agent's process may end, with a stand-in for Claude Code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const state = mkdtempSync(join(tmpdir(), "cockpit-state-"));
 process.env.COCKPIT_STATE = state; // before the modules read it
-const { createChat } = await import("../src/chat.ts");
+const { createChat, outside } = await import("../src/chat.ts");
 test.after(() => rmSync(state, { recursive: true, force: true }));
 
 // Sessions the test feeds by hand: each `run` waits for messages pushed to it.
 function fake() {
-  const runs: { push(m: object): void; ended: boolean }[] = [];
-  const run = (({ options }: any) => {
+  const runs: { push(m: object): void; ended: boolean; cwd: string; options: any; said: string[] }[] = [];
+  const run = (({ options, prompt }: any) => {
     const buf: object[] = [];
     let wake = () => {};
-    const r = { ended: false, push(m: object) { buf.push(m); wake(); } };
+    const r = { ended: false, cwd: options.cwd, options, said: [] as string[], push(m: object) { buf.push(m); wake(); } };
     options.abortController.signal.addEventListener("abort", () => { r.ended = true; wake(); });
     runs.push(r);
+    void (async () => { for await (const m of prompt) r.said.push(m.message.content); })();
     return {
       async *[Symbol.asyncIterator]() { while (!r.ended) { while (buf.length) yield buf.shift(); await new Promise<void>((ok) => (wake = ok)); } },
       getContextUsage: async () => null, interrupt: async () => {}, setModel: async () => {},
@@ -26,11 +28,10 @@ function fake() {
   }) as any;
   return { runs, run };
 }
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => new Promise((r) => setTimeout(r, 60));
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 let n = 0;
-function chat(t: { after(f: () => void): void }, name = "p" + ++n) {
-  const root = mkdtempSync(join(tmpdir(), "cockpit-chat-"));
+function chat(t: { after(f: () => void): void }, name = "p" + ++n, root = mkdtempSync(join(tmpdir(), "cockpit-chat-"))) {
   const f = fake();
   const c = createChat(root, name, { read: () => "" } as any, {} as any, undefined, () => null, undefined, f.run);
   t.after(() => { c.close(); rmSync(root, { recursive: true, force: true }); });
@@ -104,11 +105,124 @@ test("a conversation has one tab: opening it from another pane goes to the pane 
   assert.equal(c.snapshot().panes.length, 1);
 });
 
+// Two agents on a git project: the first works in the owner's files.
+async function two(t: { after(f: () => void): void }, name?: string) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "cockpit-chat-")));
+  execFileSync("sh", ["-c", "git init -q . && printf '1\\n2\\n3\\n' > a.txt && git add -A && git -c user.name=t -c user.email=t@t commit -qm x"], { cwd: root });
+  const x = chat(t, name ?? "p" + ++n, root);
+  const ids = [n * 100 + 1, n * 100 + 2];
+  x.c.send(0, "first");
+  x.runs[0].push(init(ids[0])); await settle();
+  x.c.reset(0);
+  x.c.send(0, "second");
+  await until(() => x.runs.length === 2);
+  x.runs[1].push(init(ids[1])); await settle();
+  const view = () => x.c.snapshot().panes[0].copy;
+  return { ...x, root, ids, view, copy: x.runs[1].cwd };
+}
+async function until(f: () => unknown) { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error("waited too long"); }
+const notes = (c: any) => c.snapshot().panes[0].items.filter((i: any) => i.kind === "note").map((i: any) => i.text).join("\n");
+
+test("an agent started while another works gets its own copy, brought in on demand", async (t) => {
+  const { c, runs, root, view, copy } = await two(t);
+  assert.equal(runs[0].cwd, root);
+  assert.notEqual(copy, root);
+  assert.match(runs[1].options.systemPrompt.append, /your own copy of the project/);
+  writeFileSync(join(copy, "a.txt"), "1\n2\nthree\n");
+  await assert.rejects(c.copy(0, "bring"), /still working/);
+  runs[1].push(result);
+  await until(() => view()?.files.length === 1);
+  assert.equal(runs[1].ended, false); // shown: kept for the next message
+  assert.equal((await c.copyDiff(view()!.id, "a.txt")).patch.includes("+three"), true);
+  await c.copy(0, "bring");
+  assert.equal(readFileSync(join(root, "a.txt"), "utf8"), "1\n2\nthree\n");
+  assert.deepEqual([view(), existsSync(copy), runs[1].ended], [null, false, true]);
+  assert.match(notes(c), /Brought in: 1 file, not committed/);
+  // its next turn, with the first agent done, is in the owner's files
+  runs[0].push(result); await settle();
+  c.send(0, "more");
+  assert.equal(runs[2].cwd, root);
+  await settle();
+  const [note, said] = runs[2].said[0] as any; // where its copy's files are now, before the message
+  assert.match(note.text, /^<cockpit-place>[^]*changes are in the owner's files now/);
+  assert.ok(note.text.includes(`use the same path under ${root}`));
+  assert.equal(said.text, "more");
+  runs[2].push(result); await settle();
+  c.send(0, "again"); await settle();
+  assert.equal(runs[2].said[1], "again"); // said once
+});
+
+test("a copy its agent changed nothing in is gone at the end of the turn", async (t) => {
+  const { runs, view, copy } = await two(t);
+  assert.equal(existsSync(copy), true);
+  runs[1].push(result);
+  await until(() => !view() && !existsSync(copy));
+});
+
+test("clash: nothing is written, then the agent is asked to sort it out in its copy", async (t) => {
+  const { c, runs, root, view, copy } = await two(t);
+  writeFileSync(join(copy, "a.txt"), "1\ntheirs\n3\n"); writeFileSync(join(root, "a.txt"), "1\nmine\n3\n");
+  runs[1].push(result);
+  await until(() => view()?.files.length);
+  await c.copy(0, "bring");
+  assert.deepEqual(view()!.clash, ["a.txt"]);
+  assert.equal(readFileSync(join(root, "a.txt"), "utf8"), "1\nmine\n3\n");
+  await c.copy(0, "fix"); await settle();
+  assert.match(runs[1].said.at(-1)!, /these clash: a\.txt/);
+  assert.match(readFileSync(join(copy, "a.txt"), "utf8"), /<<<<<<</);
+  writeFileSync(join(copy, "a.txt"), "1\nboth\n3\n");
+  runs[1].push(result); await settle();
+  await c.copy(0, "bring");
+  assert.equal(readFileSync(join(root, "a.txt"), "utf8"), "1\nboth\n3\n");
+});
+
+test("its tab closed, the folder goes and the work stays with the conversation, also after a restart", async (t) => {
+  const { c, runs, root, view, copy, ids, tabs, name } = await two(t);
+  writeFileSync(join(copy, "a.txt"), "work\n");
+  runs[1].push(result);
+  await until(() => view()?.files.length);
+  c.closeTab(0, tabs().on);
+  await until(() => !existsSync(copy));
+  c.close();
+  const again = chat(t, name, root);
+  await again.c.open(0, uuid(ids[1]));
+  const v = again.c.snapshot().panes[0].copy!;
+  assert.deepEqual(v.files.map((f) => f.path), ["a.txt"]);
+  // going on with it is in the copy again
+  again.c.send(0, "go on");
+  await until(() => again.runs.length === 1);
+  assert.equal(again.runs[0].cwd, copy);
+  again.runs[0].push(init(ids[1])); again.runs[0].push(result); await settle();
+  await again.c.copy(0, "discard");
+  assert.equal(again.c.snapshot().panes[0].copy!.status, "discarded");
+  assert.equal(existsSync(copy), false);
+  await again.c.copy(0, "undo");
+  await again.c.copy(0, "bring");
+  assert.equal(readFileSync(join(root, "a.txt"), "utf8"), "work\n");
+});
+
+test("stopped while its copy is made: the message isn't sent and nothing stays", async (t) => {
+  const { c, runs } = await two(t);
+  c.reset(0);
+  c.send(0, "third");
+  await c.stop(0);
+  await until(() => !c.snapshot().panes[0].busy);
+  await until(() => !c.snapshot().panes[0].copy);
+  assert.equal(runs.length, 2);
+});
+
+test("in a copy, the owner's files are out of bounds", () => {
+  const no = (input: object) => outside("/p/cockpit", "/s/cockpit", input);
+  assert.match(no({ file_path: "/p/cockpit/src/a.ts" })!, /use \/s\/cockpit/);
+  for (const command of ["cd /p/cockpit && ls", "cat /p/cockpit/a", "git -C '/p/cockpit' diff", "ls /p/cockpit."]) assert.ok(no({ command }), command);
+  for (const command of ["ls /p/cockpit-two", "ls /p/cockpit.old/x", "cat /s/cockpit/a", "ls"]) assert.equal(no({ command }), null, command);
+});
+
 test("tabs survive a restart", async (t) => {
   const { c, tabs, runs, name } = chat(t);
   for (const n of [5, 6]) {
     c.reset(0); c.send(0, "x");
-    runs.at(-1)!.push(init(n)); await settle();
+    runs.at(-1)!.push(init(n)); runs.at(-1)!.push(result); await settle();
   }
   assert.equal(tabs().keys.length, 2);
   c.pick(0, tabs().keys[0]);

@@ -32,6 +32,7 @@ export function viewing(): Viewing | null {
     const f = fileOf(t.path);
     return { key: `d:${t.staged}:${t.path}`, label: `changes of ${base(f.rel)}`, text: `${INTRO}The ${t.staged ? "staged" : "unstaged"} changes of ${f.file} (project ${f.project}).` };
   }
+  if (t.kind === "copy") return { key: "copy:" + t.id + t.path, label: "copy of " + t.path.split("/").pop(), text: `${INTRO}The diff of ${t.path} as an agent changed it in its own copy of the project (not in the owner's files).` };
   if (t.kind === "commit") {
     const p = projectNamed(t.project);
     return { key: `c:${p.name}:${t.sha}`, label: `commit ${t.sha.slice(0, 8)}`, text: `${INTRO}Commit ${t.sha} of project ${p.name} (${p.path}).` };

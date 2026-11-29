@@ -93,6 +93,7 @@ export type Tab =
   | { kind: "file"; path: string; line?: number; end?: number; mini?: string; at?: number }
   | { kind: "commit"; sha: string; project?: string } // project: another project of the workspace (projects.svelte.ts)
   | { kind: "diff"; path: string; staged: boolean }
+  | { kind: "copy"; id: string; path: string } // a file an agent changed in its own copy of the project
   | { kind: "guardrails" }
   | { kind: "mrs"; project?: string } // the open merge requests (MrList.svelte); project: another of the workspace's
 
@@ -100,9 +101,11 @@ export interface Hunk { at: number; added: number; removed: string[] }
 export interface Commit { hash: string; parents: string[]; sha: string; subject: string; author: string; date: string; refs: string[] }
 
 export interface ChatItem { id: string; kind: string; at: string; [k: string]: any }
-export interface ChatSession { id: string; n: number; title: string; preview: string; at: number; branch: string | null; here: boolean; busy?: boolean; asking?: boolean }
+export interface ChatSession { id: string; n: number; title: string; preview: string; at: number; branch: string | null; here: boolean; busy?: boolean; asking?: boolean; copy?: boolean }
 // The agents cockpit holds (src/chat.ts, AgentInfo): the open conversation's and any still working elsewhere.
 // An agent the server holds (src/chat.ts). pane: the chat pane showing it, if one does; tab: the pane it has a tab in; unread: it finished unseen.
-export interface ChatAgent { key: number; session: string | null; busy: boolean; asking: boolean; unread: boolean; preview: string; pane: number | null; tab: number | null }
+export interface ChatAgent { key: number; session: string | null; busy: boolean; asking: boolean; unread: boolean; copy: boolean; preview: string; pane: number | null; tab: number | null }
+// A conversation's own copy of the project (src/copies.ts), and what it holds.
+export type ChatCopy = { id: string; status: "open" | "discarded"; files: { path: string; st: string; added: number; removed: number }[]; clash: string[]; doing: string } | null;
 export type ChatTabs = { pane: number; keys: number[]; on: number }[];
 export interface Usage { plan?: string | null; windows: { name: string; pct: number; resets: string | null }[]; error?: string }

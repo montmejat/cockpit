@@ -35,8 +35,8 @@
       "id": "chat",
       "name": "Agent chat",
       "status": "working",
-      "description": "Runs Claude Code through the Agent SDK on the user's login: open conversations as tabs (working, waiting for you, or finished unseen), a searchable history of the others, panes of tabs stacked top to bottom (up to 4, resizable), several agents working at once (one per conversation; showing or closing another tab leaves it running, and one with background jobs is kept until they end), a model menu (opus by default), messages typed while it works, images pasted or dropped into the message, one send/stop button, Allow/Deny cards, context and plan-limit meters, and a self-check that sends the agent back when .cockpit/ or a guardrail no longer holds.",
-      "modules": ["cockpit/chat", "cockpit/chat-items", "cockpit/chat-turn", "cockpit/chat-brief", "cockpit/chat-usage", "cockpit/claude", "cockpit/web/src/components/Chat", "cockpit/web/src/components/Chats", "cockpit/web/src/lib/viewing"]
+      "description": "Runs Claude Code through the Agent SDK on the user's login: open conversations as tabs (working, waiting for you, or finished unseen), a searchable history of the others, panes of tabs stacked top to bottom (up to 4, resizable), several agents working at once (one per conversation; showing or closing another tab leaves it running, and one with background jobs is kept until they end), an agent started while another works in the owner's files getting its own copy of the project whose changes are brought in from a panel over the message box, a model menu (opus by default), messages typed while it works, images pasted or dropped into the message, one send/stop button, Allow/Deny cards, context and plan-limit meters, and a self-check that sends the agent back when .cockpit/ or a guardrail no longer holds.",
+      "modules": ["cockpit/chat", "cockpit/chat-items", "cockpit/chat-turn", "cockpit/chat-brief", "cockpit/chat-usage", "cockpit/copies", "cockpit/claude", "cockpit/web/src/components/Chat", "cockpit/web/src/components/Chats", "cockpit/web/src/lib/viewing"]
     },
     {
       "id": "turns",

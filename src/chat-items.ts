@@ -54,7 +54,7 @@ export type ItemSink = { put(item: Item): void; get(id: string): Item | undefine
 // A running agent's messages as items: its replies as they stream (then whole, once written),
 // its tool calls and their results. Subagents show only as their tool calls. Other messages
 // (init, result, rate limits) are the caller's: this returns false for them.
-export function streamItems(root: string, out: ItemSink) {
+export function streamItems(root: () => string, out: ItemSink) {
   // Which item each text block of a message goes to: "<message id>:<n>", counted as blocks start
   // streaming, and again as the finished message arrives.
   const textSeen = new Map<string, number>(), textDone = new Map<string, number>();
@@ -82,7 +82,7 @@ export function streamItems(root: string, out: ItemSink) {
           textDone.set(mid, n + 1);
           out.put({ ...(out.get(`${mid}:${n}`) ?? { at: now() }), id: `${mid}:${n}`, kind: "text", text: b.text });
         } else if (b.type === "tool_use") {
-          out.put({ id: b.id, kind: "tool", at: now(), tool: b.name, sub, status: "running", ...describe(root, b.name, b.input) });
+          out.put({ id: b.id, kind: "tool", at: now(), tool: b.name, sub, status: "running", ...describe(root(), b.name, b.input) });
         }
       }
       return true;

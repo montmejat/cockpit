@@ -25,7 +25,7 @@ test("tool calls get a short title, paths inside the project relative", () => {
 
 test("a streamed reply grows by deltas, then the finished message replaces it in place", () => {
   const { items, deltas, out } = sink();
-  const feed = streamItems(root, out);
+  const feed = streamItems(() => root, out);
   const ev = (event: unknown) => feed({ type: "stream_event", event, parent_tool_use_id: null });
   ev({ type: "message_start", message: { id: "m1" } });
   ev({ type: "content_block_start", content_block: { type: "text" } });
@@ -41,7 +41,7 @@ test("a streamed reply grows by deltas, then the finished message replaces it in
 
 test("a tool call runs, then its result marks it ok or error; a subagent shows only as tool calls", () => {
   const { items, out } = sink();
-  const feed = streamItems(root, out);
+  const feed = streamItems(() => root, out);
   feed({ type: "assistant", parent_tool_use_id: null, message: { id: "m", content: [{ type: "tool_use", id: "t1", name: "Read", input: { file_path: "/p/x" } }] } });
   assert.equal(items[0].status, "running");
   feed({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "t1", is_error: true, content: [{ type: "text", text: "no such file" }] }] } });

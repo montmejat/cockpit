@@ -11,7 +11,7 @@
   import FileEditor from "./FileEditor.svelte";
   import { api, parsePatch } from "../lib/code";
   import { ahead, commitUrl, diffTag, diffUrl, have } from "../lib/ahead";
-  import { askAboutThread, cur, openFile, S, store } from "../lib/state.svelte";
+  import { askAboutThread, copyRev, cur, openFile, S, store } from "../lib/state.svelte";
   import { projectNamed, split } from "../lib/projects.svelte";
   import { lspKey, lspStatus, serverOf } from "../lib/lsp.svelte";
   import type { Hunk } from "../lib/types";
@@ -41,6 +41,15 @@
     if (hit) { diff = { ...hit, path: d.path }; return; }
     if (diff && (diff.path !== d.path || diff.staged !== d.staged)) diff = null;
     ahead<DiffData>(url, tag).then((r) => { if (dkey === k) diff = { ...r, path: d.path }; }).catch(() => {});
+  });
+  // A file in an agent's own copy (from the chat's "bring in" panel): asked again as its agent works.
+  const ytab = $derived(tab.kind === "copy" ? tab : null);
+  $effect(() => {
+    if (!ytab) return;
+    const y = ytab, url = `api/chat/copy/diff?id=${encodeURIComponent(y.id)}&path=${encodeURIComponent(y.path)}`;
+    void copyRev.n;
+    if (diff?.path !== y.path) diff = null;
+    api.get<DiffData>(url).then((r) => { if (ytab === y) diff = { ...r, staged: false }; }).catch(() => {});
   });
   const dfiles = $derived(diff?.patch ? parsePatch(diff.patch) : []);
   // The file is loaded again when it changes on disk, when HEAD moves, or when a review starts or
@@ -105,6 +114,21 @@
   const threadsOpen = $derived(threads.filter((th) => th.resolved !== true).length);
 </script>
 
+{#snippet patchOf()}
+      {#if !diff}<p class="dnote">loading…</p>
+      {:else if !dfiles.length}<p class="dnote">{diff.note ?? "no changes"}</p>
+      {:else}
+        {#each dfiles as f (f.path)}
+          <table class="code"><tbody>
+            {#each f.rows as r}
+              {#if r.kind === "hunk"}<tr class="hunk"><td colspan="4">{@html r.html}</td></tr>
+              {:else}<tr class={r.kind}><td class="ln">{r.o ?? ""}</td><td class="ln">{r.n ?? ""}</td><td class="sg">{r.kind === "add" ? "+" : r.kind === "del" ? "-" : ""}</td><td class="c">{@html r.html}</td></tr>{/if}
+            {/each}
+          </tbody></table>
+        {/each}
+      {/if}
+{/snippet}
+
 <section id="codeview">
   {#if path}
     <div class="dhead">
@@ -139,18 +163,17 @@
       <button title="Open the file in the editor" onclick={() => openFile(dtab.path)}>open file</button>
     </div>
     <div class="dbody">
-      {#if !diff}<p class="dnote">loading…</p>
-      {:else if !dfiles.length}<p class="dnote">{diff.note ?? "no changes"}</p>
-      {:else}
-        {#each dfiles as f (f.path)}
-          <table class="code"><tbody>
-            {#each f.rows as r}
-              {#if r.kind === "hunk"}<tr class="hunk"><td colspan="4">{@html r.html}</td></tr>
-              {:else}<tr class={r.kind}><td class="ln">{r.o ?? ""}</td><td class="ln">{r.n ?? ""}</td><td class="sg">{r.kind === "add" ? "+" : r.kind === "del" ? "-" : ""}</td><td class="c">{@html r.html}</td></tr>{/if}
-            {/each}
-          </tbody></table>
-        {/each}
-      {/if}
+      {@render patchOf()}
+    </div>
+  {:else if ytab}
+    <div class="dhead">
+      <span class="path">{ytab.path}</span>
+      <span class="muted">in an agent's copy, not in your files</span>
+      <span class="grow"></span>
+      <button title="Open your own version in the editor" onclick={() => openFile(ytab.path)}>open yours</button>
+    </div>
+    <div class="dbody">
+      {@render patchOf()}
     </div>
   {:else if sha}
     <div class="dhead"><span class="path">commit {sha}</span></div>

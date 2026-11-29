@@ -395,6 +395,9 @@ const routes: Record<string, Handler> = {
   "POST /api/chat/open": post(({ pane, id }) => chat.open(pane, String(id))),
   "POST /api/chat/tab": post(({ pane, key }) => chat.pick(pane, key)),
   "POST /api/chat/tab/close": post(({ pane, key }) => chat.closeTab(pane, key)),
+  // a conversation's own copy of the project: bring, discard, undo, fix (src/copies.ts)
+  "POST /api/chat/copy": post(({ pane, what }) => chat.copy(pane, what)),
+  "GET /api/chat/copy/diff": async (_req, res, url) => json(res, await chat.copyDiff(q(url, "id"), q(url, "path"))),
   "POST /api/chat/split": post(() => chat.split()),
   "POST /api/chat/close": post(({ pane }) => chat.closePane(pane)),
   "POST /api/chat/delete": post(({ id }) => chat.remove(String(id))),

@@ -44,7 +44,7 @@
   // The address follows what's open, so a reload comes back to it.
   $effect(() => {
     const t = cur();
-    const hash = ui.home ? "" : t.kind === "map" ? (t.project ? t.project + ":" : "") + (t.id ?? "") : t.kind === "guardrails" ? "guardrails" : t.kind === "mrs" ? "mrs" : t.kind === "file" || t.kind === "diff" ? "f=" + t.path : "c=" + t.sha;
+    const hash = ui.home ? "" : t.kind === "map" ? (t.project ? t.project + ":" : "") + (t.id ?? "") : t.kind === "guardrails" ? "guardrails" : t.kind === "mrs" ? "mrs" : t.kind === "file" || t.kind === "diff" || t.kind === "copy" ? "f=" + t.path : "c=" + t.sha;
     history.replaceState(null, "", location.pathname + (hash ? "#" + encodeURIComponent(hash) : ""));
   });
   // A diagram that disappeared from .cockpit/: the map goes back home.

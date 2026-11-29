@@ -33,6 +33,8 @@ export function repoRoot(dir: string): string {
 // cockpit's git store for a project, created on first use. Self-contained (no alternates into
 // the project's objects), so the project's own gc can never break it.
 export function snapStore(repo: string): string {
+  // An agent's copy of a project (copies.ts) uses the project's.
+  try { const c = JSON.parse(readFileSync(join(repo, "..", "copy.json"), "utf8")); if (c.cockpitCopy) repo = c.root; } catch {}
   const store = join(STATE, "snapshots", `${basename(repo)}-${createHash("sha1").update(repo).digest("hex").slice(0, 8)}.git`);
   if (!existsSync(join(store, "HEAD"))) {
     mkdirSync(store, { recursive: true });

@@ -165,6 +165,15 @@ images into a message.
   the project, including ones started in a terminal, to search and reopen; hover one to delete it.
   Split stacks a second set of tabs below; drag the handle between them to resize (double-click:
   the same height).
+- **Several agents at once**: one that starts a turn while another works in your files gets its own
+  copy of the project (a git worktree in cockpit's state folder, with your uncommitted work and what
+  git ignores), so they don't write over each other. Its tab has a branch mark, and its changes wait
+  over the message box: look at each file, **Bring in** (into your files, not committed) or Discard
+  (Undo until your next message). If your files changed in the same places nothing is written;
+  "Ask it to fix" merges yours into its copy for the agent to resolve. A copy is deleted once it is
+  brought in, discarded, or its turn changed nothing; with its tab closed only the changes are kept,
+  with the conversation, and after a crash the next start cleans up. Not for projects with
+  submodules or git filters (LFS), or a folder inside a bigger repository: there agents share your files.
 - **Notifications** (desktop app): when an agent needs you or finishes while you're in another
   window. A click comes back to cockpit. Only for the project the window shows.
   Cockpit keeps its own view of each in `chats/` in the project's state dir.
