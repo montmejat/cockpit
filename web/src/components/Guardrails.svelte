@@ -6,9 +6,22 @@
   // what each agent reads here and when, then the checks with their last result. Nothing here changes the project: "set up" and
   // "harden" ask the chat's agent, which keeps everything in .cockpit/.
   import { api } from "../lib/code";
-  import { M as S, mapFile, mp, openFile as openPageFile, plural, sendToChat, showChat } from "../lib/state.svelte";
-  // The project the map shows (in a workspace, any of its projects): asked through its server.
-  const openFile = (f: string, line?: number) => openPageFile(mapFile(f), line);
+  import { mapTab, openFile as openPageFile, plural, sendToChat } from "../lib/state.svelte";
+  import { many, projectNamed, projects } from "../lib/projects.svelte";
+  import Tab from "./ui/Tab.svelte";
+  // In a workspace, a tab per project, the map's one first picked; each is asked through its server.
+  let pick = $state<string | null>(null);
+  const p = $derived(projectNamed(pick ?? mapTab().project));
+  const openFile = (f: string, line?: number) => openPageFile(p.prefix + f, line);
+  let strip = $state<HTMLElement>();
+  function stepTab(e: KeyboardEvent) {
+    const to = { h: -1, l: 1, ArrowLeft: -1, ArrowRight: 1 }[e.key], i = projects.indexOf(p);
+    if (!to || e.ctrlKey || e.metaKey || e.altKey || !projects[i + to]) return;
+    e.preventDefault();
+    show(projects[i + to].name);
+    strip?.querySelectorAll<HTMLElement>("[role=tab]")[i + to]?.focus();
+  }
+  function show(name: string) { pick = name; open = {}; trustErr = ""; }
   import type { AgentDoc, CheckResult, Layer, Rule, When } from "../lib/types";
 
   const LAYERS: { id: Layer; name: string; says: string }[] = [
@@ -17,7 +30,7 @@
     { id: "verification", name: "Verification", says: "found by running the program and looking" },
     { id: "prose", name: "Prose", says: "only written down: an agent may not follow it" },
   ];
-  const g = $derived(S.guardrails);
+  const g = $derived(p.L.guardrails);
   const WHEN: Record<When, string> = { always: "always", file: "by file", relevant: "if relevant", look: "" };
   // Cursor's rules by their name; the notes Claude keeps outside the project by what they are.
   const short = (d: AgentDoc) => (d.path.startsWith("~/.claude/projects/") ? "MEMORY.md" : d.path.replace(/^\.cursor\/rules\/(.*)\.mdc$/, "$1"));
@@ -55,16 +68,17 @@
   }
   const dur = (ms: number) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 
-  const run = (ids?: string[]) => api.post(mp().base + "api/guardrails/run", { ids });
+  const run = (ids?: string[]) => api.post(p.base + "api/guardrails/run", { ids });
   // Checks are commands from the project: none run until you've trusted them as they are now.
   const untrusted = $derived(!!on && !on.trusted);
   let trustErr = $state("");
   async function trustThem() {
     trustErr = "";
-    const r = await api.post<{ error?: string }>(mp().base + "api/guardrails/trust", { runs: on!.checks.map((c) => c.run) }).catch((e) => ({ error: String(e) }));
+    const r = await api.post<{ error?: string }>(p.base + "api/guardrails/trust", { runs: on!.checks.map((c) => c.run) }).catch((e) => ({ error: String(e) }));
     if (r?.error) trustErr = r.error;
   }
-  function ask(text: string) { sendToChat(text); }
+  // The chat is the window's project's: about another one, it is told which.
+  const ask = (text: string) => sendToChat(p.here ? text : `In the workspace's project ${p.name} (${p.path}), not this one: ${text}`);
   const setUp = () => ask(
     "Set up guardrails for this project: read the guide in your brief, then write .cockpit/guardrails.json with checks that use the tools this project already has " +
     "(its type checker, linter, tests, build), and the rules you can see it already follows, each with why and its layer. Only .cockpit/: don't change the project's setup. " +
@@ -84,6 +98,12 @@
 <section id="guardrails">
   <div class="ghead">
     <h2>Guardrails</h2>
+    {#if many}
+      <!-- svelte-ignore a11y_interactive_supports_focus -->
+      <div class="segs" role="tablist" bind:this={strip} onkeydown={stepTab}>
+        {#each projects as x (x.name)}<Tab on={x === p} title={x.path} onselect={() => show(x.name)}>{x.name}</Tab>{/each}
+      </div>
+    {/if}
     {#if on}
       <span class="muted">{on.rules.length} rule{on.rules.length === 1 ? "" : "s"} · <b class={passing === on.checks.length ? "okc" : "bad"}>{passing}/{on.checks.length}</b> checks pass</span>
       <span class="grow"></span>
