@@ -34,7 +34,8 @@ import { createLsp } from "./lsp.ts";
 import { itemsIn, testsOf } from "./tests-of.ts";
 import { createReviewState } from "./review-state.ts";
 import { liveTurn } from "./live-turn.ts";
-import { instructions, isTrusted, lastResults, loadGuardrails, runChecks, runningChecks, trust } from "./guardrails.ts";
+import { agentDocs } from "./agent-docs.ts";
+import { isTrusted, lastResults, loadGuardrails, runChecks, runningChecks, trust } from "./guardrails.ts";
 
 const args = process.argv.slice(2);
 const opt = (n: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined);
@@ -167,12 +168,12 @@ function workspaceState() {
 }
 
 // Guardrails (src/guardrails.ts): the project's checks and rules, each check's last result, and
-// the instruction files agents read. null when the project has none: nothing is set up for it.
-function guardrailsState() {
+// what agents read and CI enforces (src/agent-docs.ts). Off when the project has none: nothing is set up for it.
+function guardrailsState(files: string[]) {
   const { g, problems } = loadGuardrails(root);
-  const told = instructions(root);
-  if (!g && !problems.length) return { on: false as const, instructions: told };
-  return { on: true as const, checks: g?.checks ?? [], rules: g?.rules ?? [], problems, results: lastResults(name), running: runningChecks(name), instructions: told, trusted: !g || isTrusted(root, g) };
+  const told = agentDocs(root, files);
+  if (!g && !problems.length) return { on: false as const, told };
+  return { on: true as const, checks: g?.checks ?? [], rules: g?.rules ?? [], problems, results: lastResults(name), running: runningChecks(name), told, trusted: !g || isTrusted(root, g) };
 }
 
 // Git is asked side by side, off the server's thread.
@@ -201,7 +202,7 @@ async function state() {
     summary: arch?.summary ?? "",
     review,
     workspace: workspaceState(),
-    guardrails: guardrailsState(),
+    guardrails: guardrailsState(files),
     private: priv.state(),
     cockpit: freshness(),
   };

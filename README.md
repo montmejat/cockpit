@@ -243,9 +243,12 @@ fail: types, lint, tests, a script that drives the app) and **rules** (decisions
 is written, each with why and where it is enforced). The project tab opens them as layers,
 strongest first: *design* (the code makes the wrong thing impossible), *static* (a check finds it
 without running the program), *verification* (a check runs it and looks), *prose* (only written
-down; it lists the instruction files agents read, like CLAUDE.md and skills). A prose rule has a
-"harden it" button that asks the agent to turn it into a check.
+down). A prose rule has a "harden it" button that asks the agent to turn it into a check.
 
+- **What is already there** shows in every project, guardrails or not (`src/agent-docs.ts`, no model
+  call): the CI jobs that check something, on their layer (dashed: by hand, may fail, or switched
+  off), and what Claude Code and Cursor read and when: always, with some files, if relevant; blank when
+  nothing loads it. Amber: one of them gets it and the other doesn't. The rest of the markdown is listed by folder.
 - **Opt-in.** Without the file nothing runs. "Ask the agent to set them up" has it write checks
   that use the tools the project already has; it lives in `.cockpit/` only (a check script goes in
   `.cockpit/checks/`), so a project's own setup is never changed. Results are kept in cockpit's

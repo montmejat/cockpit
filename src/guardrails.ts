@@ -22,7 +22,7 @@
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ARCH_DIR } from "./arch.ts";
 import { outDir, STATE } from "./turns.ts";
@@ -46,8 +46,6 @@ export interface Rule {
 }
 export interface Guardrails { checks: Check[]; rules: Rule[] }
 export interface CheckResult { id: string; ok: boolean; exit: number | null; at: string; ms: number; output: string }
-// What agents are told in writing: the prose layer's files.
-export interface Instruction { path: string; lines: number; kind: "agents" | "skill" | "rules" }
 export interface Problem { where: string; problem: string }
 
 export function loadGuardrails(root: string): { g: Guardrails | null; problems: Problem[] } {
@@ -74,23 +72,6 @@ export function loadGuardrails(root: string): { g: Guardrails | null; problems: 
     for (const c of r.checks ?? []) if (!ids.has(c)) p(w, `check "${c}" does not exist`);
   }
   return { g: { checks: checks.filter((c) => c.id && c.run), rules }, problems };
-}
-
-// The prose layer: instruction files agents read in this project.
-export function instructions(root: string): Instruction[] {
-  const out: Instruction[] = [];
-  const add = (path: string, kind: Instruction["kind"]) => {
-    try { if (statSync(join(root, path)).isFile()) out.push({ path, kind, lines: readFileSync(join(root, path), "utf8").split("\n").length }); } catch {}
-  };
-  for (const f of ["CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md", ".cursorrules"]) add(f, "agents");
-  const dir = (d: string, kind: Instruction["kind"], file?: string) => {
-    try {
-      for (const e of readdirSync(join(root, d))) add(file ? `${d}/${e}/${file}` : `${d}/${e}`, kind);
-    } catch {}
-  };
-  dir(".claude/skills", "skill", "SKILL.md");
-  dir(".cursor/rules", "rules");
-  return out;
 }
 
 // ---- trusting the checks ---------------------------------------------------------------------

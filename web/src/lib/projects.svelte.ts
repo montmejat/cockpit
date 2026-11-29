@@ -15,7 +15,7 @@ import type { Live } from "./types";
 export type Lite = Live;
 const EMPTY = { project: "", diagrams: [], problems: [], modules: [], layout: {}, live: null, files: [], status: [], changedFiles: [], changedItems: [], fileRevs: {},
   git: { branch: null, head: "", upstream: null, ahead: 0, behind: 0 }, lines: 0, features: [], tests: { unit: [], integration: [] }, summary: "", review: null,
-  workspace: null, guardrails: { on: false, instructions: [] }, private: null, root: "" } as unknown as Live;
+  workspace: null, guardrails: { on: false, told: { docs: [], folders: [], ci: [] } }, private: null, root: "" } as unknown as Live;
 
 export class Project {
   name: string; base: string; prefix: string; here: boolean; path: string;

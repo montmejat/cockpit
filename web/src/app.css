@@ -704,13 +704,11 @@ button.gall{font-size:var(--fs-s);padding:0 6px;color:var(--muted);background:no
 #guardrails .okc{color:var(--ok)}
 #guardrails .gtrust{margin:12px 0 16px;padding:10px 14px;border:1px solid var(--warn);border-radius:var(--r-l)}#guardrails .gtrust p{margin:0}#guardrails .gtrust ul{margin:6px 0 10px;padding-left:18px}#guardrails .gtrust li{margin:2px 0}
 #guardrails code{font-size:var(--fs-s)}
-.groff{border:1px dashed var(--line);border-radius:var(--r-l);padding:10px 14px;margin:10px 0 16px;max-width:760px}.groff p{margin:0 0 8px}
 .gproblems{margin:6px 0 12px;padding-left:18px;font-size:var(--fs-m)}
 .pyramid{display:flex;flex-direction:column;align-items:center;gap:6px;margin:14px 0 22px}
 .band{width:var(--w);min-width:min(520px,100%);border:1px solid var(--line);border-left:3px solid var(--lc);border-radius:var(--r-l);padding:8px 12px;background:color-mix(in oklab,var(--lc) 5%,var(--card))}
 .b-design{--lc:var(--ok)}.b-static{--lc:var(--accent)}.b-verification{--lc:var(--rev)}.b-prose{--lc:var(--warn)}
 .band .bhead{display:flex;align-items:baseline;gap:10px;font-size:var(--fs-m)}.band .bhead b{font-size:var(--fs-m);color:var(--lc);filter:saturate(1.2)}
-.band .none{margin:4px 0 0;font-size:var(--fs-s)}
 .rules{display:flex;flex-direction:column;gap:2px;margin-top:6px}
 .rule summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:3px 4px;border-radius:var(--r-s);font-size:var(--fs-m)}
 .rule summary::-webkit-details-marker{display:none}.rule summary:hover{background:var(--btn)}
@@ -721,6 +719,11 @@ button.gall{font-size:var(--fs-s);padding:0 6px;color:var(--muted);background:no
 #guardrails .cchip.ok{border-color:color-mix(in oklab,var(--ok) 50%,var(--line));color:var(--ok)}#guardrails .cchip.bad{border-color:var(--bad);color:var(--bad)}
 .rule .why{margin:2px 0 2px 20px;font-size:var(--fs-m)}.rule .rmeta{margin:0 0 6px 20px;font-size:var(--fs-s);display:flex;gap:10px}
 .band .files{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:var(--fs-s)}
+#guardrails .files .chip.weak{border-style:dashed}
+.reads{display:grid;grid-template-columns:fit-content(32%) minmax(0,1fr) auto auto;gap:5px 18px;align-items:baseline}
+.reads > *{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reads .link,.reads .rpath{font-family:var(--mono);font-size:var(--fs-s)}.reads .rsays,.reads .w-look{color:var(--muted)}.reads .rsub{padding-left:16px}.reads .rwide{grid-column:2/-1}
+.reads .w-always{color:var(--ok)}.reads .gap{color:var(--warn)}
 #guardrails .checks{display:flex;flex-direction:column;gap:4px}
 .check{border:1px solid var(--line);border-radius:var(--r-m)}
 .check summary{display:flex;align-items:center;gap:10px;padding:5px 10px;cursor:pointer;list-style:none;font-size:var(--fs-m)}

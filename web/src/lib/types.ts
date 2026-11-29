@@ -47,10 +47,17 @@ export type Layer = "design" | "static" | "verification" | "prose";
 export interface Check { id: string; name: string; run: string; timeout?: number }
 export interface Rule { id: string; rule: string; why: string; layer: Layer; checks?: string[]; since?: string }
 export interface CheckResult { id: string; ok: boolean; exit: number | null; at: string; ms: number; output: string }
-export interface Instruction { path: string; lines: number; kind: "agents" | "skill" | "rules" }
+// What agents read and what CI enforces, found in the repo (src/agent-docs.ts).
+export type When = "always" | "file" | "relevant" | "look";
+export interface AgentDoc { path: string; inside: boolean; says: string; lines: number; claude: When; cursor: When; globs?: string[]; hits?: number }
+export interface AgentDocs {
+  docs: AgentDoc[];
+  folders: { dir: string; says: string; docs: { path: string; says: string }[] }[];
+  ci: { name: string; layer: Layer; file: string; line: number; note: string }[];
+}
 export type Guardrails =
-  | { on: false; instructions: Instruction[] }
-  | { on: true; checks: Check[]; rules: Rule[]; problems: { where: string; problem: string }[]; results: Record<string, CheckResult>; running: string[]; instructions: Instruction[]; trusted: boolean };
+  | { on: false; told: AgentDocs }
+  | { on: true; checks: Check[]; rules: Rule[]; problems: { where: string; problem: string }[]; results: Record<string, CheckResult>; running: string[]; told: AgentDocs; trusted: boolean };
 // The workspace this project is in (src/workspace.ts): projects that work together.
 export interface Workspace { name: string; dir: string; system: string | null; projects: { name: string; path: string; summary: string | null; here: boolean }[] }
 export interface MergeRequest { id: number; ref: string; title: string; source: string; target: string; author: string; url: string; draft: boolean; fork: boolean }

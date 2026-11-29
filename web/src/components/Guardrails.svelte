@@ -2,13 +2,14 @@
   // The guardrails tab: what keeps the agents' work right in this project (src/guardrails.ts). The
   // rules stand in layers, strongest at the top: what the design makes impossible, what checks
   // catch without running the program, what checks see by running it, and what is only written
-  // down. Below, the checks with their last result. Nothing here changes the project: "set up" and
+  // down. With each, the CI jobs that do the same. Below,
+  // what each agent reads here and when, then the checks with their last result. Nothing here changes the project: "set up" and
   // "harden" ask the chat's agent, which keeps everything in .cockpit/.
   import { api } from "../lib/code";
-  import { M as S, mapFile, mp, openFile as openPageFile, sendToChat, showChat } from "../lib/state.svelte";
+  import { M as S, mapFile, mp, openFile as openPageFile, plural, sendToChat, showChat } from "../lib/state.svelte";
   // The project the map shows (in a workspace, any of its projects): asked through its server.
   const openFile = (f: string, line?: number) => openPageFile(mapFile(f), line);
-  import type { CheckResult, Layer, Rule } from "../lib/types";
+  import type { AgentDoc, CheckResult, Layer, Rule, When } from "../lib/types";
 
   const LAYERS: { id: Layer; name: string; says: string }[] = [
     { id: "design", name: "Design", says: "the code makes the wrong thing impossible" },
@@ -17,6 +18,22 @@
     { id: "prose", name: "Prose", says: "only written down: an agent may not follow it" },
   ];
   const g = $derived(S.guardrails);
+  const WHEN: Record<When, string> = { always: "always", file: "by file", relevant: "if relevant", look: "" };
+  // Cursor's rules by their name; the notes Claude keeps outside the project by what they are.
+  const short = (d: AgentDoc) => (d.path.startsWith("~/.claude/projects/") ? "MEMORY.md" : d.path.replace(/^\.cursor\/rules\/(.*)\.mdc$/, "$1"));
+  // j k from row to row, l and h unfold and fold a folder (Enter opens).
+  let reads = $state<HTMLElement>();
+  function keys(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const rows = [...(reads?.querySelectorAll<HTMLElement>("button") ?? [])], i = rows.indexOf(e.target as HTMLElement), dir = rows[i]?.dataset.dir;
+    if (e.key === "j" || e.key === "ArrowDown") rows[i + 1]?.focus();
+    else if (e.key === "k" || e.key === "ArrowUp") rows[i - 1]?.focus();
+    else if (dir && e.key === "l") open[dir] = true;
+    else if (dir && e.key === "h") { open[dir] = false; reads?.querySelector<HTMLElement>(`button[data-dir="${CSS.escape(dir)}"]`)?.focus(); }
+    else return;
+    e.preventDefault();
+  }
+  let open = $state<Record<string, boolean>>({}); // the folders of documents you unfolded
   const on = $derived(g.on ? g : null);
   const rulesIn = (l: Layer) => on?.rules.filter((r) => r.layer === l) ?? [];
   const result = (id: string): CheckResult | undefined => on?.results[id];
@@ -57,6 +74,13 @@
     `Its error message should say what to do instead. Then move the rule to its new layer.`);
 </script>
 
+<!-- when an agent gets a document; amber when the other one gets it and this one doesn't -->
+{#snippet when(d: AgentDoc, w: When, other: When)}
+  {@const none = w === "file" && d.hits === 0}
+  {@const gap = w === "look" && other !== "look" && d.inside && !d.path.startsWith(".cockpit/")}
+  <span class="w-{w}" class:gap class:bad={none} title={w === "file" ? d.globs?.join("\n") : undefined}>{gap ? "not loaded" : none ? "no such file" : w === "file" ? plural(d.hits ?? 0, "file") : WHEN[w]}</span>
+{/snippet}
+
 <section id="guardrails">
   <div class="ghead">
     <h2>Guardrails</h2>
@@ -64,16 +88,13 @@
       <span class="muted">{on.rules.length} rule{on.rules.length === 1 ? "" : "s"} · <b class={passing === on.checks.length ? "okc" : "bad"}>{passing}/{on.checks.length}</b> checks pass</span>
       <span class="grow"></span>
       <button onclick={() => run()} disabled={on.running.length > 0 || untrusted}>{on.running.length ? "running…" : "Run all checks"}</button>
+    {:else}
+      <span class="grow"></span>
+      <button onclick={setUp} title="Only in .cockpit/: nothing else in the project changes">Ask the agent to set them up</button>
     {/if}
   </div>
-  <p class="lead">What keeps the agents' work right without re-reading every line. A correction should move <i>up</i>: from prose to a check, from a check to design.</p>
 
-  {#if !on}
-    <div class="groff">
-      <p>Off in this project: nothing runs and nothing is enforced. Guardrails live in <code>.cockpit/guardrails.json</code> only. Setting them up doesn't add configs, scripts or dependencies to the project.</p>
-      <button onclick={setUp}>Ask the agent to set them up</button>
-    </div>
-  {:else if untrusted}
+  {#if on && untrusted}
     <div class="gtrust">
       <p><b>These checks haven't run.</b> Each one is a shell command from this project's <code>.cockpit/guardrails.json</code>, and they're new to cockpit or changed since you last trusted them (a pull, another branch). Read them, then let them run:</p>
       <ul>{#each on.checks as c (c.id)}<li><b>{c.name}</b> <code>{c.run}</code></li>{/each}</ul>
@@ -88,6 +109,7 @@
   <div class="pyramid">
     {#each LAYERS as l, i (l.id)}
       {@const rs = rulesIn(l.id)}
+      {@const ci = g.told.ci.filter((j) => j.layer === l.id)}
       <div class="band b-{l.id}" style:--w="{100 - i * 9}%">
         <div class="bhead"><b>{l.name}</b><span class="muted">{l.says}</span><span class="grow"></span><span class="muted">{rs.length || ""}</span></div>
         {#if rs.length}
@@ -107,20 +129,38 @@
             {/each}
           </div>
         {/if}
-        {#if l.id === "prose" && g.instructions.length}
+        {#if ci.length}
           <div class="files">
-            <span class="muted">what agents read:</span>
-            {#each g.instructions as f (f.path)}<button class="chip" title="{f.kind} · {f.lines} lines" onclick={() => openFile(f.path)}>{f.path} <span class="muted">{f.lines}</span></button>{/each}
+            <span class="muted">CI</span>
+            {#each ci as j (j.file + j.name)}<button class="chip" class:weak={!!j.note} title={j.file} onclick={() => openFile(j.file, j.line)}>{j.name}{#if j.note}<span class="muted">&nbsp;· {j.note}</span>{/if}</button>{/each}
           </div>
         {/if}
-        {#if !rs.length && !(l.id === "prose" && g.instructions.length)}<p class="muted none">nothing here yet</p>{/if}
       </div>
+    {/each}
+  </div>
+
+  <h4>What agents read</h4>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="reads" bind:this={reads} onkeydown={keys}>
+    <span></span><span></span><span class="muted">Claude</span><span class="muted">Cursor</span>
+    {#each g.told.docs as d (d.path)}
+      {#if d.inside}<button class="link" title="{d.path} · {d.lines} lines" onclick={() => openFile(d.path)}>{short(d)}</button>{:else}<span class="rpath" title="{d.path} · {d.lines} lines">{short(d)}</span>{/if}
+      <span class="rsays" title={d.says}>{d.says}</span>
+      {@render when(d, d.claude, d.cursor)}
+      {@render when(d, d.cursor, d.claude)}
+    {/each}
+    {#each g.told.folders as f (f.dir)}
+      <button class="link" data-dir={f.dir} aria-expanded={!!open[f.dir]} onclick={() => (open[f.dir] = !open[f.dir])}>{f.dir}/ <span class="muted">{f.docs.length}</span></button>
+      <span class="rsays" title={f.says}>{f.says}</span>
+      <span></span><span></span>
+      {#if open[f.dir]}{#each f.docs as d (d.path)}
+        <button class="link rsub" data-dir={f.dir} title={d.path} onclick={() => openFile(d.path)}>{d.path.slice(f.dir.length + 1)}</button><span class="rsays rwide" title={d.says}>{d.says}</span>
+      {/each}{/if}
     {/each}
   </div>
 
   {#if on?.checks.length}
     <h4>Checks</h4>
-    <p class="muted hint">They run when an agent finishes a turn that edited files. The agent is sent back only for a check that passed before its turn.</p>
     <div class="checks">
       {#each on.checks as c (c.id)}
         {@const r = result(c.id)}
