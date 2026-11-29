@@ -8,19 +8,11 @@
   import { api } from "../lib/code";
   import { mapTab, openFile as openPageFile, plural, sendToChat } from "../lib/state.svelte";
   import { many, projectNamed, projects } from "../lib/projects.svelte";
-  import Tab from "./ui/Tab.svelte";
-  // In a workspace, a tab per project, the map's one first picked; each is asked through its server.
+  import Menu from "./ui/Menu.svelte";
+  // In a workspace, the title picks the project, the map's one at first; each is asked through its server.
   let pick = $state<string | null>(null);
   const p = $derived(projectNamed(pick ?? mapTab().project));
   const openFile = (f: string, line?: number) => openPageFile(p.prefix + f, line);
-  let strip = $state<HTMLElement>();
-  function stepTab(e: KeyboardEvent) {
-    const to = { h: -1, l: 1, ArrowLeft: -1, ArrowRight: 1 }[e.key], i = projects.indexOf(p);
-    if (!to || e.ctrlKey || e.metaKey || e.altKey || !projects[i + to]) return;
-    e.preventDefault();
-    show(projects[i + to].name);
-    strip?.querySelectorAll<HTMLElement>("[role=tab]")[i + to]?.focus();
-  }
   function show(name: string) { pick = name; open = {}; trustErr = ""; }
   import type { AgentDoc, CheckResult, Layer, Rule, When } from "../lib/types";
 
@@ -97,13 +89,7 @@
 
 <section id="guardrails">
   <div class="ghead">
-    <h2>Guardrails</h2>
-    {#if many}
-      <!-- svelte-ignore a11y_interactive_supports_focus -->
-      <div class="segs" role="tablist" bind:this={strip} onkeydown={stepTab}>
-        {#each projects as x (x.name)}<Tab on={x === p} title={x.path} onselect={() => show(x.name)}>{x.name}</Tab>{/each}
-      </div>
-    {/if}
+    {#if many}<h2><Menu floating value={p.name} options={projects.map((x) => x.name)} label="Project" onpick={show} tip={(n) => projectNamed(n).path} /></h2>{:else}<h2>Guardrails</h2>{/if}
     {#if on}
       <span class="muted">{on.rules.length} rule{on.rules.length === 1 ? "" : "s"} · <b class={passing === on.checks.length ? "okc" : "bad"}>{passing}/{on.checks.length}</b> checks pass</span>
       <span class="grow"></span>

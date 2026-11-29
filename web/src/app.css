@@ -701,6 +701,8 @@ button.gall{font-size:var(--fs-s);padding:0 6px;color:var(--muted);background:no
 #guardrails{flex:1;min-height:0;overflow:auto;background:var(--card);padding:18px 24px 40px}
 #guardrails h2{margin:0;font-size:var(--fs-xl);font-weight:600}
 #guardrails .ghead{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}#guardrails .ghead > *{white-space:nowrap}#guardrails .ghead b{font-weight:600}
+#guardrails .ghead{height:auto;margin:0;padding:0;align-items:center}
+#guardrails h2 .mtrig{font-size:inherit;font-weight:inherit;color:inherit;margin-left:-8px}#guardrails h2 :is(.mtrig,.mlist button){text-transform:none}#guardrails h2 .mlist{font-weight:400}
 #guardrails .okc{color:var(--ok)}
 #guardrails .gtrust{margin:12px 0 16px;padding:10px 14px;border:1px solid var(--warn);border-radius:var(--r-l)}#guardrails .gtrust p{margin:0}#guardrails .gtrust ul{margin:6px 0 10px;padding-left:18px}#guardrails .gtrust li{margin:2px 0}
 #guardrails code{font-size:var(--fs-s)}
