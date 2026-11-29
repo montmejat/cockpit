@@ -7,8 +7,8 @@
   // "harden" ask the chat's agent, which keeps everything in .cockpit/.
   import { api } from "../lib/code";
   import { mapTab, openFile as openPageFile, plural, sendToChat } from "../lib/state.svelte";
-  import { many, projectNamed, projects } from "../lib/projects.svelte";
-  import Menu from "./ui/Menu.svelte";
+  import { many, projectNamed } from "../lib/projects.svelte";
+  import ProjectPick from "./ui/ProjectPick.svelte";
   // In a workspace, the title picks the project, the map's one at first; each is asked through its server.
   let pick = $state<string | null>(null);
   const p = $derived(projectNamed(pick ?? mapTab().project));
@@ -89,7 +89,7 @@
 
 <section id="guardrails">
   <div class="ghead">
-    {#if many}<h2><Menu floating value={p.name} options={projects.map((x) => x.name)} label="Project" onpick={show} tip={(n) => projectNamed(n).path} /></h2>{:else}<h2>Guardrails</h2>{/if}
+    {#if many}<h2><ProjectPick value={p} onpick={show} /></h2>{:else}<h2>Guardrails</h2>{/if}
     {#if on}
       <span class="muted">{on.rules.length} rule{on.rules.length === 1 ? "" : "s"} · <b class={passing === on.checks.length ? "okc" : "bad"}>{passing}/{on.checks.length}</b> checks pass</span>
       <span class="grow"></span>

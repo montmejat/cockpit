@@ -22,7 +22,7 @@ jobs:
         run: >
           dnf install -y --setopt=install_weak_deps=False
           git tar xz zstd gcc gcc-c++ make python3 nodejs npm cargo rust
-          gtk4-devel libadwaita-devel webkitgtk6.0-devel
+          gtk4-devel libadwaita-devel webkitgtk6.0-devel firefox
       - uses: actions/checkout@v7
       - name: Git, for the tests that make repositories
         run: |

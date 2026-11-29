@@ -46,7 +46,7 @@ const viewed = () => {
 const view = encodeURIComponent;
 
 const routes: Record<string, Handler> = {
-  "GET /": (_req, res) => res.writeHead(302, { location: `/p/${view(viewed())}/`, "cache-control": "no-store" }).end(),
+  "GET /": (_req, res, url) => res.writeHead(302, { location: `/p/${view(viewed())}/${url.search}`, "cache-control": "no-store" }).end(),
   // A project added to the workspace: its server starts; the page loads again to show it.
   "POST /api/workspace/add": post(({ path }) => {
     if (typeof path !== "string") throw new Error("expected a folder");

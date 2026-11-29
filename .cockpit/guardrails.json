@@ -10,6 +10,7 @@
     { "id": "gated", "name": "Servers gated", "run": "node .cockpit/checks/gated.mjs", "timeout": 30 },
     { "id": "sync-calls", "name": "No new sync commands", "run": "node .cockpit/checks/sync-calls.mjs", "timeout": 30 },
     { "id": "pieces", "name": "Shared UI pieces", "run": "node .cockpit/checks/pieces.mjs", "timeout": 30 },
+    { "id": "workspace", "name": "Workspace pages", "run": "node --import tsx .cockpit/checks/workspace.mjs", "timeout": 180 },
     { "id": "tests", "name": "Tests", "run": "out=$(npm test 2>&1); s=$?; echo \"$out\" | grep -E -A12 '^not ok' | head -60; echo \"$out\" | grep -E '^# (pass|fail)'; exit $s", "timeout": 120 }
   ],
   "rules": [
@@ -77,6 +78,31 @@
       "id": "one-click", "layer": "static", "checks": ["dialogs"], "since": "2026-11-23",
       "rule": "An action acts in one click: no confirmation step (no two-click buttons). Only a click that would lose unsaved edits asks first, with confirmLoss() (web/src/lib/confirm.svelte.ts); never confirm(), alert() or prompt()",
       "why": "the owner prefers one click to a confirmation (revert, deleting a conversation), but wants to be asked before unsaved work is lost; the browser's dialog is huge, blocks the whole window and looks foreign"
+    },
+    {
+      "id": "workspace-reach", "layer": "verification", "checks": ["workspace", "pieces"], "since": "2026-11-29",
+      "rule": "A page that shows one project lets you switch to the workspace's others with <ProjectPick> (components/ui), from the keyboard too; such a page is listed in .cockpit/checks/workspace.mjs",
+      "why": "the guardrails page was only tried on single projects: in the limb workspace it showed limb-stack and nothing else; its switch was then made by hand, unlike the git panel's"
+    },
+    {
+      "id": "existing-pattern", "layer": "prose", "since": "2026-11-29",
+      "rule": "Before adding a control, find where cockpit already does the same job and use that. Picking one of several things is its name, opening a Menu; not a new strip of tabs or a row of buttons",
+      "why": "project tabs bolted beside a title looked low effort when two other panels already had a name and a chevron for it"
+    },
+    {
+      "id": "quiet-look", "layer": "prose", "since": "2026-11-29",
+      "rule": "Sleek, calm, minimal: iOS feel in GNOME's look. Before adding any text, row, badge or border, ask whether it can go. No hint text (a tooltip at most), no heading that repeats its tab, nothing said twice, drawn icons instead of text glyphs. A screenshot is judged on how it looks, not only that it works",
+      "why": "the owner keeps asking for it: hint lines, repeated titles and extra rows read as noise"
+    },
+    {
+      "id": "no-layout-shift", "layer": "prose", "since": "2026-11-29",
+      "rule": "Nothing moves when data arrives: keep the last known data (never another branch's or project's), give loading and busy states the size of the final one, refresh silently",
+      "why": "cockpit is watched all day and every jump reads as broken; the git panel had five of them, all from async data"
+    },
+    {
+      "id": "vim-keys", "layer": "prose", "since": "2026-11-29",
+      "rule": "Every list, menu and picker works with h j k l (Alt+j / Alt+k to move things); arrows are an extra. Not while a text input or the editor has the focus",
+      "why": "the owner never uses the arrow keys"
     }
   ]
 }

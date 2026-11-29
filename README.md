@@ -258,7 +258,8 @@ down). A prose rule has a "harden it" button that asks the agent to turn it into
   there show in the tab and aren't pinned on it. Claude Code sessions in a terminal don't run them
   yet.
 - When you correct how code is written, the agent's brief (`templates/guardrails.md`) has it
-  propose a rule at the strongest layer it can enforce. cockpit's own are in its `.cockpit/`.
+  propose a rule at the strongest layer it can enforce. cockpit's own are in its `.cockpit/`. One of them opens two
+  projects as a workspace in a headless Firefox (`/usr/bin/firefox`, or `COCKPIT_FIREFOX`).
 
 ## TypeScript / JavaScript projects
 

@@ -431,9 +431,7 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .tree .tlead svg{width:16px;height:16px}
 .tree .chev{color:var(--muted);transition:transform .1s}.tree .chev.open{transform:rotate(90deg)}
 .tree .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-/* git in a workspace: one project shown, picked from a list (Sidebar.svelte) */
-.gprojmenu .gcount,.gviews .gcount{margin-left:2px;color:var(--accent)}
-.cmenu.gprojmenu{min-width:0;max-width:none;max-height:60vh;overflow-y:auto}.gprojmenu button.cur{font-weight:600;background:var(--sel)}
+.gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
 .tree .troot{padding-left:8px;font-weight:600;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
 .tree .folder.changed .tname{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
@@ -702,7 +700,9 @@ button.gall{font-size:var(--fs-s);padding:0 6px;color:var(--muted);background:no
 #guardrails h2{margin:0;font-size:var(--fs-xl);font-weight:600}
 #guardrails .ghead{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}#guardrails .ghead > *{white-space:nowrap}#guardrails .ghead b{font-weight:600}
 #guardrails .ghead{height:auto;margin:0;padding:0;align-items:center}
-#guardrails h2 .mtrig{font-size:inherit;font-weight:inherit;color:inherit;margin-left:-8px}#guardrails h2 :is(.mtrig,.mlist button){text-transform:none}#guardrails h2 .mlist{font-weight:400}
+.projpick{display:inline-flex;min-width:0}.projpick :is(.menu,.mtrig){min-width:0}.projpick :is(.mtrig,.mlist button){text-transform:none;letter-spacing:normal}
+#guardrails h2 .mtrig{font-size:inherit;font-weight:inherit;color:inherit;margin-left:-8px}#guardrails h2 .mlist{font-weight:400}
+.gtop .projpick .mtrig{height:var(--ctl-s);padding:0 6px;margin-left:-6px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 #guardrails .okc{color:var(--ok)}
 #guardrails .gtrust{margin:12px 0 16px;padding:10px 14px;border:1px solid var(--warn);border-radius:var(--r-l)}#guardrails .gtrust p{margin:0}#guardrails .gtrust ul{margin:6px 0 10px;padding-left:18px}#guardrails .gtrust li{margin:2px 0}
 #guardrails code{font-size:var(--fs-s)}
@@ -758,7 +758,8 @@ button.segx{display:grid;place-items:center;flex:none;width:var(--ctl-xs);height
 .menu{position:relative;display:inline-flex}
 button.mtrig{display:inline-flex;align-items:center;gap:3px;height:var(--ctl);border:0;background:none;padding:0 8px;border-radius:var(--r-m);font-size:var(--fs-s);color:var(--muted);text-transform:capitalize}
 button.mtrig:hover,button.mtrig.on{background:var(--btn-hover);color:var(--fg)}
-.mtrig .chev{font-size:var(--fs-xs)}
+.mtrig .chev{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s}.mtrig.on .chev{transform:rotate(180deg)}
+.mlist .mnote{float:right;margin-left:14px;font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
 .mlist{top:calc(100% + 4px);right:0;min-width:120px;display:flex;flex-direction:column}.mlist.up{top:auto;bottom:calc(100% + 4px)}
 .mlist button{border:0;background:none;text-align:left;padding:3px 10px;border-radius:var(--r-s);font-size:var(--fs-m);text-transform:capitalize}
 .mlist.floating{position:fixed;right:auto;width:max-content;max-width:240px;overflow-y:auto;transform-origin:top left}
@@ -848,8 +849,7 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
    they open upward, from the pointer for a right-click menu, from the middle under the project name. */
 @keyframes popin{from{opacity:0;transform:scale(.96)}}@keyframes popin-mid{from{opacity:0;transform:translateX(-50%) scale(.96)}}
 .mlist,.cmenu{animation:popin .12s cubic-bezier(.2,.8,.3,1)}
-.mlist{transform-origin:top right}.mlist.up{transform-origin:bottom right}.cmenu{transform-origin:top left}.cmenu.gprojmenu{transform-origin:top center}
-header .projmenu{transform-origin:top center;animation:popin-mid .12s cubic-bezier(.2,.8,.3,1)}
+.mlist{transform-origin:top right}.mlist.up{transform-origin:bottom right}.cmenu{transform-origin:top left}header .projmenu{transform-origin:top center;animation:popin-mid .12s cubic-bezier(.2,.8,.3,1)}
 .mlist button:focus-visible{outline:0;background:var(--btn-hover)}
 @media (prefers-reduced-motion:reduce){.mlist,.cmenu,header .projmenu{animation:none}}
 
@@ -961,9 +961,5 @@ button.mrall:hover{color:var(--rev);background:none}button.mrall svg{fill:none;s
 /* In a workspace, the git panel's project: a header over the panel, outside its scroller, like the
    Files tab's (a quiet uppercase name, a chevron opening the list of projects, its change count). */
 .gtop{flex:none;display:flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 12px;box-shadow:inset 0 -1px 0 var(--line)} /* the line drawn, not a border: the same 28px as the Files header, its text at the same height */
-button.gtpick{display:flex;align-items:center;gap:6px;min-width:0;padding:2px 6px;margin-left:-6px;border:0;border-radius:var(--r-m);background:none;text-align:left;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-button.gtpick:hover,button.gtpick.on{background:var(--btn-hover);color:var(--fg)}
-.gtpick .gpname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.gtpick svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s}.gtpick.on svg{transform:rotate(180deg)}
 .gtcount{flex:none;font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
 

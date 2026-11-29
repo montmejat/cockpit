@@ -71,7 +71,9 @@ export function createPrivate(root: string, onChange: () => void) {
 
   let busy: string | null = null, error: string | null = null, note: string | null = null, synced: number | null = null;
   const committed = () => !!pgit("ls-files", "--", ARCH_DIR);
-  const enabled = () => !!pid && !!readConfig().projects[pid] && existsSync(store) && !committed();
+  // COCKPIT_PRIVATE=off: never saves, restores or syncs (a throwaway server, headless.ts).
+  const off = process.env.COCKPIT_PRIVATE === "off";
+  const enabled = () => !off && !!pid && !!readConfig().projects[pid] && existsSync(store) && !committed();
   const remote = () => readConfig().hosts[hostKey]?.remote ?? null;
 
   // ---- .cockpit/ on disk -----------------------------------------------------------
@@ -259,6 +261,7 @@ export function createPrivate(root: string, onChange: () => void) {
   const resolveIn = (p: string) => (p.startsWith("/") ? p : join(root, p));
 
   async function enable(opts: { create: boolean } = { create: true }) {
+    if (off) throw new Error("off here (COCKPIT_PRIVATE)");
     if (!pid) throw new Error("the project has no commit yet");
     if (committed()) throw new Error(".cockpit/ is in the project's git: everyone who clones it has it");
     busy = host ? `setting up ${REPO} on ${host}…` : "setting up…"; error = null; onChange();
@@ -288,7 +291,7 @@ export function createPrivate(root: string, onChange: () => void) {
   // On a machine that hasn't turned it on for this project: if your private repo already has it
   // (another machine did), join by itself.
   async function discover() {
-    if (!pid || readConfig().projects[pid] || committed()) return;
+    if (off || !pid || readConfig().projects[pid] || committed()) return;
     try {
       const url = readConfig().hosts[hostKey]?.remote ?? (host ? await findRemote(false) : null);
       if (!url) return;

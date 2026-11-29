@@ -6,6 +6,7 @@
   import ProjectPane from "./ProjectPane.svelte";
   import Grip, { savedWidth } from "./Grip.svelte";
   import IconButton from "./ui/IconButton.svelte";
+  import ProjectPick from "./ui/ProjectPick.svelte";
   import Tab from "./ui/Tab.svelte";
   import { collapseAll, folders, M, rootKey, S, store, ui, type Side } from "../lib/state.svelte";
   import { many, projects } from "../lib/projects.svelte";
@@ -32,11 +33,10 @@
     { id: "git", word: "Git", label: "Git: changes and history", icon: "M5 3v10M5 9c0-2 6-1 6-4.5M5 3.2a1.2 1.2 0 1 0 0 .1M11 4.3a1.2 1.2 0 1 0 0 .1M5 12.8a1.2 1.2 0 1 0 0 .1" },
     { id: "project", word: "Project", label: "Project: features, tests, guardrails", icon: "M8 2.5l5.5 3-5.5 3-5.5-3zM2.5 8.5l5.5 3 5.5-3M2.5 11.5l5.5 3 5.5-3" },
   ];
-  // In a workspace, one project's git at a time, picked from a tab per project (remembered).
+  // In a workspace, one project's git at a time, picked from its name (remembered).
   let gitProj = $state(store.get("cockpit-git-project", ""));
   const gitP = $derived(projects.find((x) => x.name === gitProj) ?? projects.find((x) => x.here) ?? projects[0]);
-  const pickGit = (name: string) => { gitProj = name; store.set("cockpit-git-project", name); gpMenu = null; };
-  let gpMenu = $state<{ x: number; y: number; w: number } | null>(null);
+  const pickGit = (name: string) => { gitProj = name; store.set("cockpit-git-project", name); };
   const badge = (id: Side) => (id === "git" ? projects.reduce((n, x) => n + x.L.status.length, 0) : id === "project" ? wrong : 0);
 </script>
 
@@ -61,12 +61,10 @@
   {/if}
   {#if ui.side === "git" && many}
     <!-- in a workspace, the project the git panel shows: a header over it, outside it (like the
-         Files tab's), the name and a chevron that opens the list of projects, its change count -->
+         Files tab's), its name, opening the list of projects, and its change count -->
     {@const n = gitP.L.status.length}
     <div class="gtop">
-      <button class="gtpick" class:on={!!gpMenu} title={gitP.path} onclick={(e) => {
-        const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); gpMenu = gpMenu ? null : { x: r.left, y: r.bottom + 4, w: Math.max(200, r.width) };
-      }}><span class="gpname">{gitP.name}</span><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+      <ProjectPick value={gitP} onpick={pickGit} count={(x) => x.L.status.length} />
       <span class="grow"></span>
       {#if n}<span class="gtcount" title="{n} uncommitted file{n > 1 ? 's' : ''} in {gitP.name}">{n} change{n > 1 ? "s" : ""}</span>{/if}
     </div>
@@ -81,14 +79,3 @@
       </div>{:else}<ProjectPane />{/if}
   </div>
 </nav>
-{#if gpMenu}
-  <div class="cmenu-back" role="presentation" onpointerdown={() => (gpMenu = null)}></div>
-  <div class="cmenu gprojmenu" role="menu" style="left:{gpMenu.x}px;top:{gpMenu.y}px;width:{gpMenu.w}px">
-    {#each projects as p (p.name)}
-      <button role="menuitem" class:cur={p === gitP} onclick={() => pickGit(p.name)} title={p.path}>
-        <span class="cl">{p.name}</span>{#if p.L.status.length}<span class="gcount">{p.L.status.length}</span>{/if}
-      </button>
-    {/each}
-  </div>
-{/if}
-<svelte:window onkeydown={(e) => { if (gpMenu && e.key === "Escape") gpMenu = null; }} />

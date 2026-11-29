@@ -91,7 +91,8 @@ export function gatedServer(
 }
 
 // The built page (web/dist), and its own files (scripts, styles, fonts), named by content hash.
-export const WEB = join(COCKPIT, "web", "dist");
+// COCKPIT_WEB: another build of it (a check's own, .cockpit/checks/workspace.mjs).
+export const WEB = process.env.COCKPIT_WEB ? resolve(process.env.COCKPIT_WEB) : join(COCKPIT, "web", "dist");
 const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml", ".png": "image/png" };
 export function asset(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (req.method !== "GET" || !url.pathname.startsWith("/assets/")) return false;
