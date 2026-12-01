@@ -390,6 +390,11 @@ button.csend.stop{background:var(--fg);color:var(--bg)}button.csend.stop svg{fil
 #tbody{flex:1;min-height:0;position:relative;padding:4px 0 0 8px}
 .tview{position:absolute;inset:4px 0 0 8px}.tview[hidden]{display:none}
 .tview .xterm{height:100%}.tview .xterm-viewport{background:var(--card)!important}
+/* xterm 6 draws its own scrollbar (VS Code's: 14px, square, a shadow under the top): made like the app's ::-webkit-scrollbar */
+.tview .xterm-scrollable-element>.scrollbar.vertical{width:8px!important;background:transparent!important}
+.tview .xterm-scrollable-element>.scrollbar.vertical>.slider{left:0!important;width:8px!important;border:2px solid transparent;border-radius:var(--r-pill);background-clip:padding-box!important;box-sizing:border-box;background-color:color-mix(in oklab,var(--fg) 18%,transparent)!important}
+.tview .xterm-scrollable-element>.scrollbar.vertical>.slider:hover,.tview .xterm-scrollable-element>.scrollbar.vertical>.slider.active{background-color:color-mix(in oklab,var(--fg) 32%,transparent)!important}
+.tview .xterm-scrollable-element>.shadow{display:none}
 /* a command's block under the mouse, its buttons, and the pill of a failed last command */
 .tblock{position:absolute;pointer-events:none;border-left:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent);border-radius:var(--r-xs);z-index:2}
 .tblock.bad{border-left-color:var(--bad);background:color-mix(in srgb,var(--bad) 6%,transparent)}
@@ -963,3 +968,12 @@ button.mrall:hover{color:var(--rev);background:none}button.mrall svg{fill:none;s
 .gtop{flex:none;display:flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 12px;box-shadow:inset 0 -1px 0 var(--line)} /* the line drawn, not a border: the same 28px as the Files header, its text at the same height */
 .gtcount{flex:none;font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
 
+/* the project tab's Private .cockpit/ section: the repo's URL, actions under the card, an error */
+#project .purl{display:block;width:100%;box-sizing:border-box;margin:10px 0 0;font:inherit;font-size:var(--fs-s);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:5px 8px;outline:none}
+#project .purl:focus{border-color:var(--accent)}
+#project .pmore{margin:6px 2px 0}
+#project .pacts{display:flex;align-items:center;gap:8px;margin-top:10px}
+#project .pacts button.link{font-size:var(--fs-s);margin-left:auto}
+#project .perr{margin-top:10px;padding:6px 10px;border-radius:var(--r-m);font-size:var(--fs-s);color:var(--bad);background:color-mix(in oklab,var(--bad) 10%,transparent);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#project .lrow.static .pval .dot{align-self:center}
+#project .lrow.static .pval .dot:not(.st-working){box-sizing:border-box;border:1.5px solid var(--muted)}

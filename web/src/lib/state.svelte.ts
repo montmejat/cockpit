@@ -212,7 +212,7 @@ export function askAboutThread(th: Thread, r: Review | null, project?: string) {
 
 // ---- what is open ----------------------------------------------------------
 
-type Insp = "about" | "features" | "tests" | "problems" | null;
+type Insp = "about" | "features" | "tests" | "problems" | "private" | null;
 export type Side = "files" | "git" | "project";
 const saved = (): Tab[] => {
   try { return (JSON.parse(store.get("cockpit-tabs-" + S.project, "[]")) as Tab[]).filter((t) => t && (t.kind === "file" || t.kind === "commit" || t.kind === "diff" || t.kind === "guardrails" || t.kind === "mrs")); } catch { return []; }

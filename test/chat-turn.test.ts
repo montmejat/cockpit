@@ -157,11 +157,38 @@ test("an edit of the guardrails by the agent trusts them as written", async (t) 
 test(".cockpit/ that doesn't match the code sends the agent back, but not twice for the same problems", async (t) => {
   const root = project(t);
   writeFileSync(join(root, ".cockpit/project.json"), JSON.stringify({ summary: "s", features: [{ id: "f", name: "F", status: "working", description: "d", modules: ["nope/mod"] }] }));
-  const { c, notes, hook } = run(root);
+  const { c, notes, hook, edit } = run(root);
   c.begin(hook);
+  edit("a.txt");
   assert.match((await c.end(hook)) ?? "", /doesn't match the code.*\n- .*nope\/mod/);
   assert.equal(await c.end(hook), null);
   assert.match(notes.at(-1)!, /changed nothing/);
+});
+
+test(".cockpit/ problems from before a turn that changed no files are shown once, not sent back", async (t) => {
+  const root = project(t);
+  writeFileSync(join(root, ".cockpit/project.json"), JSON.stringify({ summary: "s", features: [{ id: "f", name: "F", status: "working", description: "d", modules: ["nope/mod"] }] }));
+  const { c, notes, hook } = run(root);
+  c.begin(hook);
+  assert.equal(await c.end(hook), null);
+  assert.match(notes.at(-1)!, /from before this turn/);
+  c.begin(hook);
+  assert.equal(await c.end(hook), null);
+  assert.equal(notes.length, 1);
+});
+
+test("an index that couldn't be built isn't taken for missing modules", async (t) => {
+  const root = project(t);
+  writeFileSync(join(root, ".cockpit/project.json"), JSON.stringify({ summary: "s", features: [{ id: "f", name: "F", status: "working", description: "d", modules: ["nope/mod"] }] }));
+  const notes: string[] = [];
+  const index = { ...noIndex, error: () => "no compile_commands.json under x" };
+  const c = turnChecks({ root, project: basename(root), index, workspace: () => null, note: (t) => notes.push(t) });
+  const hook = { cwd: root, session_id: "s1", prompt: "do it" };
+  c.begin(hook);
+  writeFileSync(join(root, "a.txt"), "x");
+  c.afterEdit({ ...hook, tool_name: "Write", tool_input: { file_path: join(root, "a.txt") } });
+  assert.equal(await c.end(hook), null);
+  assert.match(notes.join("\n"), /not checked: no code index/);
 });
 
 test("a file in another project of the workspace, and only there", () => {

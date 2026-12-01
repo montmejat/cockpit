@@ -28,6 +28,13 @@
     sendToChat(`The description in .cockpit/ no longer matches the code ${mp().prefix ? `of ${mp().name} (${S.root})` : "here"}:\n${list}\n\nUpdate .cockpit/ so it matches the code again: fix the anchors, features and diagrams these point to. Don't change the code.`);
     asked = problemsKey;
   }
+
+  // .cockpit/ kept private (src/private.ts): on/off, its private repo, sync now.
+  const P = $derived(S.private);
+  let pUrl = $state(""), pErr = $state(""), editUrl = $state(false);
+  const privPost = (path: string, body: object = {}) => { pErr = ""; api.post(mp().base + path, body).then((r: any) => { if (r?.error) pErr = r.error; }).catch((e) => (pErr = String(e))); };
+  const ago = (t: number) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
+  const privVal = $derived(!P ? "" : P.busy ? "…" : P.mode === "on" ? (P.remote ? "synced" : "this machine") : P.mode === "committed" ? "in git" : P.mode === "none" ? "—" : "off");
 </script>
 
 <!-- a section's top: back to the list, and its name -->
@@ -71,6 +78,39 @@
     <p class="updrow"><button disabled={asked === problemsKey} onclick={update}>{asked === problemsKey ? "asked the agent ✓" : "Update"}</button> <span class="hint">the chat's agent fixes .cockpit/, not the code</span></p>
     <details class="more"><summary>what happens next</summary><p class="hint">An agent finishing a turn gets this list and must fix it before stopping. "Update" asks the chat's agent to do it now.</p></details>
     {#each S.problems as p}<div class="trow"><span>{p.problem}</span></div><p class="hint" style="margin:0 0 6px">{p.where}</p>{/each}
+  {:else if ui.insp === "private" && P}
+    {@render head("Private .cockpit/")}
+    <p class="lead">Kept out of the project's git, saved per branch, and synced between your machines through a private repo of yours.</p>
+    {@const on = P.mode === "on"}
+    {@const repo = P.remote ? P.remote.split("/").slice(1).join("/") : null}
+    <div class="plist">
+      <div class="lrow static"><span>Status</span>
+        <span class="pval">{#if P.busy}<span class="spin"></span> {P.busy}{:else}<span class="dot" class:st-working={on}></span>{on ? "On" : P.mode === "committed" ? "In the project's git" : P.mode === "none" ? "No commit yet" : "Off"}{/if}</span></div>
+      {#if repo && !editUrl}
+        <div class="lrow static"><span>Repo</span><span class="pval psum" title={P.remote}>{repo}</span></div>
+      {/if}
+      {#if on}
+        <div class="lrow static"><span>Last sync</span><span class="pval">{!P.remote ? "this machine only" : P.synced ? ago(P.synced) : "not yet"}</span></div>
+      {/if}
+    </div>
+    {#if !on && P.mode === "off" && !P.busy && (editUrl || !repo)}
+      <input class="purl" bind:value={pUrl} placeholder={P.host ? `git@${P.host}:<you>/cockpit-private.git` : "no remote: this machine only"} spellcheck="false" autocomplete="off" />
+      {#if P.host}<p class="hint pmore">{P.host === "github.com" ? "Or leave it empty: cockpit finds or creates it with gh." : "Or leave it empty: cockpit finds or creates it with glab (installed and logged in)."}</p>{/if}
+    {/if}
+    {#if pErr || P.error}<div class="perr" title={pErr || P.error}>{pErr || P.error}</div>{/if}
+    {#if P.note}<p class="hint pmore">{P.note}</p>{/if}
+    {#if !P.busy}
+      <div class="pacts">
+        {#if on}
+          {#if P.remote}<button class="gpbtn" onclick={() => privPost("api/private/sync")}>Sync now</button>{/if}
+          <button onclick={() => privPost("api/private/disable")}>Turn off</button>
+        {:else if P.mode === "off"}
+          <button class="gpbtn" onclick={() => privPost("api/private/enable", { remote: editUrl || !repo ? pUrl : "" })}>Turn on</button>
+          {#if repo}<button class="link" onclick={() => { editUrl = !editUrl; pUrl = ""; }}>{editUrl ? "use " + repo.split("/").pop() : "another repo…"}</button>{/if}
+        {/if}
+      </div>
+    {/if}
+    {#if P.mode === "committed"}<p class="hint pmore">.cockpit/ is committed in the project's git: everyone who clones the project has it.</p>{/if}
   {:else if ui.insp === "tests"}
     {@render head("Tests")}
     <p class="lead">{unitN} unit, {intN} integration. {#if bare.length}<span class="bad">{plural(bare.length, "feature")} with none.</span>{:else}Every feature has some.{/if}</p>
@@ -115,6 +155,9 @@
       {/if}
       <button class="lrow" onclick={openGuardrails}><span>Guardrails</span>
         <span class="pval" class:bad={fail > 0} class:warn={gr.on && !gr.trusted && !fail}>{!gr.on ? "off" : !gr.trusted ? "not trusted" : gr.running.length ? "checking…" : fail ? `${fail} failing` : "✓"}</span><span class="pchev">›</span></button>
+      {#if P}
+        <button class="lrow" onclick={() => (ui.insp = "private")}><span>Private .cockpit/</span><span class="pval" class:bad={!!P.error}>{privVal}</span><span class="pchev">›</span></button>
+      {/if}
       <div class="lrow static"><span>Size</span><span class="pval">{(S.lines / 1000).toFixed(1)}k lines</span></div>
     </div>
     <!-- which cockpit runs: a release (desktop/release.sh) or a checkout -->

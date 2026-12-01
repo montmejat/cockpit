@@ -33,6 +33,15 @@ const readConfig = (): Config => {
 const writeConfig = (c: Config) => { mkdirSync(dirname(CONFIG), { recursive: true }); writeFileSync(CONFIG, JSON.stringify(c, null, 1) + "\n"); };
 
 // The host of a remote URL: git@host:path, ssh://git@host:22/path, https://host/path.
+// An error in a line you can read: git's own "fatal: …" when there is one, without the command
+// line Node puts before it.
+export function brief(e: unknown) {
+  const msg = String((e as Error)?.message ?? e).replace(/^Command failed: [^\n]*\n?/, "").trim();
+  const lines = msg.split("\n").map((l) => l.trim()).filter(Boolean);
+  const git = lines.find((l) => /^(fatal|error):/.test(l));
+  return (git ? git.replace(/^(fatal|error):\s*/, "") : lines[0] ?? "failed").slice(0, 200);
+}
+
 export function hostOf(url: string) {
   const m = url.match(/^[\w.+-]+@([^:/]+):/) ?? url.match(/^[\w+]+:\/\/(?:[^@/]+@)?([^:/]+)/);
   return m?.[1] ?? null;
@@ -246,8 +255,14 @@ export function createPrivate(root: string, onChange: () => void) {
     const j = JSON.parse(v);
     return ssh ? j.ssh_url_to_repo : j.http_url_to_repo;
   }
+  // The store is shared by every project on the same host: several can join at once (a workspace
+  // opening), so another one creating it first is fine.
   function initStore(url: string | null) {
-    if (!existsSync(store)) { mkdirSync(dirname(store), { recursive: true }); execFileSync("git", ["init", "-q", "--bare", store]); }
+    if (!existsSync(join(store, "HEAD"))) {
+      mkdirSync(dirname(store), { recursive: true });
+      try { execFileSync("git", ["init", "-q", "--bare", store], { stdio: ["ignore", "ignore", "pipe"] }); }
+      catch (e) { if (!existsSync(join(store, "HEAD"))) throw e; }
+    }
     if (url) { if (trySgit("remote", "get-url", "origin")) sgit(["remote", "set-url", "origin", url]); else sgit(["remote", "add", "origin", url]); }
   }
   // /.cockpit/ in .git/info/exclude: out of `git status`, never in a commit, and only on this clone.
@@ -260,25 +275,33 @@ export function createPrivate(root: string, onChange: () => void) {
   }
   const resolveIn = (p: string) => (p.startsWith("/") ? p : join(root, p));
 
-  async function enable(opts: { create: boolean } = { create: true }) {
+  // remote: the private repo's URL, given by hand (the Project tab), for when gh/glab can't find it.
+  async function enable(opts: { create: boolean; remote?: string } = { create: true }) {
     if (off) throw new Error("off here (COCKPIT_PRIVATE)");
     if (!pid) throw new Error("the project has no commit yet");
     if (committed()) throw new Error(".cockpit/ is in the project's git: everyone who clones it has it");
     busy = host ? `setting up ${REPO} on ${host}…` : "setting up…"; error = null; onChange();
     try {
       const cfg = readConfig();
+      if (opts.remote) {
+        await run("git", ["ls-remote", opts.remote, "HEAD"], { timeout: 30_000 }).catch((e) => { throw new Error(`can't reach ${opts.remote}: ${(e as Error).message}`); });
+        cfg.hosts[hostKey] = { remote: opts.remote };
+      }
       if (!cfg.hosts[hostKey]?.remote && host) cfg.hosts[hostKey] = { remote: await findRemote(opts.create) };
       else cfg.hosts[hostKey] ??= { remote: null };
       initStore(cfg.hosts[hostKey].remote);
       exclude();
-      cfg.projects[pid] = true;
-      writeConfig(cfg);
+      // read again: another project may have written it while this one waited on the network
+      const now = readConfig();
+      now.hosts[hostKey] = cfg.hosts[hostKey];
+      now.projects[pid] = true;
+      writeConfig(now);
       adopt = true; last = null;
       busy = "syncing…"; onChange();
       await sync(); // what your other machines saved first
       tick();
       await sync();
-    } catch (e) { error = String((e as Error).message ?? e); throw e; }
+    } catch (e) { error = brief(e); throw new Error(error); }
     finally { busy = null; onChange(); }
   }
   function disable() {

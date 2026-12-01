@@ -208,13 +208,19 @@ export function md(src: string, refs?: Refs) {
   const lists: { kind: string; indent: number }[] = [];
   let para: string[] = [];
   const close = () => { while (lists.length) out.push("</li></" + lists.pop()!.kind + ">"); };
-  const flush = () => { if (para.length) out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; close(); };
+  const flushPara = () => { if (para.length) out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; };
+  const flush = () => { flushPara(); close(); };
+  // A line indented past the innermost list's items continues its last item (a code block, a
+  // paragraph), also after a blank line.
+  const indentOf = (s: string) => /^\s*/.exec(s)![0].length;
+  const inItem = (s: string) => lists.length > 0 && indentOf(s) > lists[lists.length - 1].indent;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    if (/^```/.test(l)) {
-      flush();
-      const code: string[] = [], tag = l.slice(3).trim().toLowerCase();
-      while (++i < lines.length && !/^```/.test(lines[i])) code.push(lines[i]);
+    if (/^\s*```/.test(l)) {
+      const nested = inItem(l), pad = indentOf(l);
+      if (nested) flushPara(); else flush();
+      const code: string[] = [], tag = l.trim().slice(3).trim().toLowerCase();
+      while (++i < lines.length && !/^\s*```/.test(lines[i])) code.push(nested || pad ? lines[i].replace(new RegExp(`^\\s{0,${pad}}`), "") : lines[i]);
       out.push(copyable(codeBlock(code, tag)));
     } else if (/^\s*\|.*\|\s*$/.test(l) && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(lines[i + 1] ?? "")) {
       // A table: a header row, the |---|:--:| line (which sets each column's alignment), then rows.
@@ -228,8 +234,8 @@ export function md(src: string, refs?: Refs) {
       out.push(html + "</tbody></table></div>");
     } else if (/^#{1,4}\s/.test(l)) { flush(); out.push("<h4>" + inline(l.replace(/^#+\s*/, "")) + "</h4>"); }
     else if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
-      if (para.length) flush();
-      const m = /^(\s*)([-*]|(\d+)\.)\s+/.exec(l)!, indent = m[1].length, kind = m[3] ? "ol" : "ul";
+      if (para.length) { if (lists.length) flushPara(); else flush(); } // a paragraph inside an item, or before the list
+      const m =/^(\s*)([-*]|(\d+)\.)\s+/.exec(l)!, indent = m[1].length, kind = m[3] ? "ol" : "ul";
       while (lists.length && lists[lists.length - 1].indent > indent) out.push("</li></" + lists.pop()!.kind + ">");
       const top = lists[lists.length - 1];
       if (top && top.indent === indent && top.kind !== kind) out.push("</li></" + lists.pop()!.kind + ">");
@@ -237,12 +243,17 @@ export function md(src: string, refs?: Refs) {
       // A numbered list starts at its first number: a reply's "2." after a blank line or a nested list is still 2.
       else { out.push("<" + kind + (m[3] && m[3] !== "1" ? ` start=${+m[3]}` : "") + ">"); lists.push({ kind, indent }); }
       out.push("<li>" + inline(l.slice(m[0].length)));
-    } else if (!l.trim()) flush();
-    else if (/^\s*`[^`]+`\s*$/.test(l) && !lists.length) {
+    } else if (!l.trim()) {
+      // A blank line ends the lists, unless what follows it is indented into the last item.
+      const next = lines.slice(i + 1).find((s) => s.trim());
+      if (next !== undefined && inItem(next)) flushPara(); else flush();
+    }
+    else if (/^\s*`[^`]+`\s*$/.test(l) && (!lists.length || inItem(l))) {
       // A line that is only code ("Please run:\n`sudo dnf install x`") is a command to copy.
-      flush();
+      if (lists.length) flushPara(); else flush();
       out.push(copyable("<pre>" + esc(l.trim().slice(1, -1)) + "</pre>"));
     }
+    else if (inItem(l)) para.push(l.trim());
     else { close(); para.push(l); }
   }
   flush();
@@ -267,9 +278,11 @@ export function mdGrowing(key: string, src: string, refs?: Refs): [string, strin
   for (;;) {
     const nl = src.indexOf("\n", i);
     const line = src.slice(i, nl < 0 ? undefined : nl);
-    if (line.startsWith("```")) fences++;
+    if (line.trimStart().startsWith("```")) fences++;
     if (nl < 0) break;
-    if (!line.trim() && i > 0 && fences % 2 === 0) cut = i - 1; // the "\n" before this blank line
+    // Not before an indented line (or one not there yet): it may continue a list item past the blank line.
+    const after = src[nl + 1];
+    if (!line.trim() && i > 0 && fences % 2 === 0 && after !== undefined && !/\s/.test(after)) cut = i - 1; // the "\n" before this blank line
     i = nl + 1;
   }
   if (cut <= 0) return ["", md(src, refs)];

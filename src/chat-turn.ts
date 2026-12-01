@@ -53,7 +53,7 @@ const fileOf = (i: HookInput) => i.tool_input?.file_path ?? i.tool_input?.notebo
 // `workspace`: the one the agent's session started in (its other projects are the session's extra
 // directories). `onChecks`: this project's checks changed state, for the page.
 export function turnChecks(o: {
-  root: string; project: string; index: Pick<ReturnType<typeof createIndex>, "fresh">;
+  root: string; project: string; index: Pick<ReturnType<typeof createIndex>, "fresh"> & Partial<Pick<ReturnType<typeof createIndex>, "error">>;
   workspace: () => Workspace | null; note: Note; onChecks?: () => void;
   // .cockpit/ against the code of `root`, when it isn't the folder `index` is of (an agent's copy).
   archHere?: () => Promise<{ where: string; problem: string }[]>;
@@ -118,13 +118,27 @@ export function turnChecks(o: {
     const there = [...others].filter(([path]) => existsSync(join(path, ARCH_DIR)));
     const here = existsSync(join(root, ARCH_DIR));
     if (!(here || there.length) || rounds >= 3) return null;
-    const problems = [
-      ...(here ? (o.archHere ? await o.archHere() : checkArch(loadArch(root), await o.index.fresh())) : []),
-      ...(await Promise.all(there.map(([path, x]) => archProblems(path, x.name)))).flat(),
-    ];
+    let mine: { where: string; problem: string }[] = [];
+    if (here && o.archHere) mine = await o.archHere();
+    else if (here) {
+      // An index that couldn't be built has no modules: every one .cockpit/ names would look gone.
+      // That is for the owner to fix (a build setup), not the agent, so it is said once, not sent back.
+      const sk = await o.index.fresh(), err = o.index.error?.();
+      if (!sk.modules.length && err) {
+        if (lastProblems !== "index\t" + err) note(`${ARCH_DIR}/ not checked: no code index.`, { detail: err });
+        lastProblems = "index\t" + err;
+      } else mine = checkArch(loadArch(root), sk);
+    }
+    const problems = [...mine, ...(await Promise.all(there.map(([path, x]) => archProblems(path, x.name)))).flat()];
     if (!problems.length) return null;
     const list = problems.slice(0, 30).map((x) => `- ${x.where}: ${x.problem}`).join("\n");
     const sig = problems.map((x) => x.where + "\t" + x.problem).sort().join("\n");
+    // A turn that changed no files didn't cause them: shown (once while they stay the same), not sent back.
+    if (!edited && !others.size) {
+      if (sig !== lastProblems) note(`${ARCH_DIR}/ doesn't match the code (${plural(problems.length, "problem")}), from before this turn, which changed no files: not sent back.`, { detail: list });
+      lastProblems = sig;
+      return null;
+    }
     if (sig === lastProblems) {
       note(`${ARCH_DIR}/ still doesn't match the code (${plural(problems.length, "problem")}), and the agent's last round changed nothing, so it wasn't sent back again.`, { error: true, detail: list });
       return null;

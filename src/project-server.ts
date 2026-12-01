@@ -370,7 +370,10 @@ const routes: Record<string, Handler> = {
   "GET /api/review/branches": async (_req, res) => json(res, await review.branches()),
   "POST /api/review/start": post(async (body) => { const r = await review.start(body ?? {}); await recompute(); return r; }),
   // .cockpit/ kept private and synced (private.ts)
-  "POST /api/private/enable": post(async () => { await priv.enable(); await recompute(); }),
+  "POST /api/private/enable": post(async (body) => {
+    const remote = typeof body?.remote === "string" && body.remote.trim() ? body.remote.trim() : undefined;
+    await priv.enable({ create: true, remote }); await recompute();
+  }),
   "POST /api/private/disable": post(async () => { priv.disable(); await recompute(); }),
   "POST /api/private/sync": post(async () => { await priv.sync(); await recompute(); }),
   "POST /api/cockpit/update": post(() => installUpdate(() => changed())),

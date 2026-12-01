@@ -35,6 +35,12 @@
   let weights = $state<Record<number, number>>(load("cockpit-chat-weights", {}));
   const rank = (id: number) => { const i = order.indexOf(id); return i < 0 ? 1e6 + id : i; };
   const shown = $derived([...ids].sort((a, b) => rank(a) - rank(b)));
+  // The shown panes' weights scaled to add up to their count: below 1 in total, CSS would leave the
+  // rest of the panel empty (one pane left after closing the others, with its dragged-small weight).
+  const grow = $derived.by(() => {
+    const sum = shown.reduce((s, id) => s + (weights[id] ?? 1), 0) || 1;
+    return Object.fromEntries(shown.map((id) => [id, ((weights[id] ?? 1) * shown.length) / sum]));
+  });
   const MIN = 170, COMPACT = 280; // the least a pane can be; below COMPACT it saves room (Chat.svelte)
   let heights = $state<Record<number, number>>({});
   let box: HTMLElement;
@@ -132,7 +138,7 @@
 <div class="chats" class:hide={hidden} class:many={shown.length > 1} class:dragging={!!drag} bind:this={box}>
   {#each shown as id, i (id)}
     {#if i > 0}<div class="csplit" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click for the same height" onpointerdown={(e) => resize(e, i)} ondblclick={() => even(i)}></div>{/if}
-    <div class="cpane" class:lifted={drag?.id === id} data-cpane={id} style:flex-grow={weights[id] ?? 1} bind:clientHeight={heights[id]} onpointerdown={(e) => grab(e, id)} role="presentation">
+    <div class="cpane" class:lifted={drag?.id === id} data-cpane={id} style:flex-grow={grow[id]} bind:clientHeight={heights[id]} onpointerdown={(e) => grab(e, id)} role="presentation">
       <Chat pane={id} {hidden} {onactivity} {agents} tabs={tabs.find((t) => t.pane === id) ?? null} compact={shown.length > 1 && (heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1} />
     </div>
   {/each}
