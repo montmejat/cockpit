@@ -19,6 +19,9 @@ export interface Desktop {
   close(): Promise<boolean>;
   notify?(title: string, body: string, urgent: boolean): Promise<boolean>; // unless the window is the one in use (not in apps built before it)
   restart?(): Promise<boolean | { error: string }>; // a new server for the project shown (not in apps built before it)
+  // The clipboard's image (a screenshot, or an image file copied), as PNG, or null: WebKitGTK 6
+  // gives the page no file in a paste event for them (not in apps built before it)
+  clipboardImage?(): Promise<{ media: string; data: string } | null>;
 }
 declare global { interface Window { INIT: Live & { terminals: TermMeta[] }; cockpitDesktop?: Desktop } }
 

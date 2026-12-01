@@ -33,6 +33,7 @@ import { search } from "./search.ts";
 import { createLsp } from "./lsp.ts";
 import { itemsIn, testsOf } from "./tests-of.ts";
 import { createReviewState } from "./review-state.ts";
+import type { Peer } from "./workspace-servers.ts";
 import { liveTurn } from "./live-turn.ts";
 import { agentDocs } from "./agent-docs.ts";
 import { isTrusted, lastResults, loadGuardrails, runChecks, runningChecks, trust } from "./guardrails.ts";
@@ -49,6 +50,10 @@ const opened = resolve(dir), root = opened;
 // project added); none when the project is opened alone.
 const wsDir = opt("workspace") ? resolve(opt("workspace")!) : null;
 const workspace = () => (wsDir ? loadWorkspace(wsDir, root) : null);
+// The workspace's other project servers (workspace-servers.ts), with their tokens: kept out of the
+// environment the terminals and the agent inherit.
+const peers: Peer[] = (() => { try { return JSON.parse(process.env.COCKPIT_PEERS || "[]"); } catch { return []; } })();
+delete process.env.COCKPIT_PEERS;
 const name = opt("name") ?? basename(root);
 const index = createIndex(root, name); // the code index (rust-analyzer or scip-clang), rebuilt when code changes
 const terms = createTerminals(root, name); // shells in the bottom drawer, readable by the agent
@@ -65,17 +70,37 @@ const priv = createPrivate(root, () => changed());
 const git = createGit(root);
 const reviewing = createReviewState(root, git, review, priv);
 const reviewBase = reviewing.base;
-// The review in progress and its merge request's discussions, fetched fresh, for the agent.
-async function reviewForAgent() {
+// The review in progress here and its merge request's discussions, fetched fresh, for the agent.
+const NO_REVIEW = "No review in progress in cockpit.";
+async function ownReview() {
   const r = review.current();
-  if (!r) return "No review in progress in cockpit.";
+  if (!r) return NO_REVIEW;
   const base = await reviewBase();
-  const what = `${r.branch} against ${r.target}` + (base ? `; its diff: git diff ${base}` : "");
-  if (!r.mr) return `The owner is reviewing ${what}, picked by hand: no merge request, so no discussions.`;
+  const where = wsDir ? ` in project ${name} (${root})` : "";
+  const what = `${r.branch} against ${r.target}` + (base ? `; its diff: git -C ${root} diff ${base}` : "");
+  if (!r.mr) return `The owner is reviewing ${what}${where}, picked by hand: no merge request, so no discussions.`;
   await review.refreshThreads();
   const t = review.threads(), head = await git.read("rev-parse", "HEAD");
-  return `The owner is reviewing ${r.mr.ref} "${r.mr.title}" by ${r.mr.author} (${r.mr.url}): ${what}.\n\n` +
+  return `The owner is reviewing ${r.mr.ref} "${r.mr.title}" by ${r.mr.author} (${r.mr.url})${where}: ${what}.\n\n` +
     (t.list ? threadsText(t.list, head) : `Its discussions couldn't be fetched: ${t.error ?? "unknown error"}`);
+}
+// The same from another project's server of the workspace.
+async function peerReview(p: Peer) {
+  try {
+    const r = await fetch(`http://127.0.0.1:${p.port}/api/review/agent`, { headers: { cookie: `cockpit-${p.port}=${p.token}` }, signal: AbortSignal.timeout(60_000) });
+    return r.ok ? await r.text() : `Project ${p.name}'s review couldn't be read (HTTP ${r.status}).`;
+  } catch (e: any) { return `Project ${p.name}'s review couldn't be read: ${e?.message ?? e}`; }
+}
+// For the agent's review_threads tool: one project's review, or every review open in the workspace
+// (it may be in any project, not only the one the chat runs from).
+async function reviewForAgent(project?: string) {
+  if (project && project !== name) {
+    const p = peers.find((x) => x.name === project);
+    return p ? peerReview(p) : `No project ${project} in this workspace; its projects: ${[name, ...peers.map((x) => x.name)].join(", ")}.`;
+  }
+  if (project || !peers.length) return ownReview();
+  const all = (await Promise.all([ownReview(), ...peers.map(peerReview)])).filter((t) => t !== NO_REVIEW);
+  return all.length ? all.join("\n\n---\n\n") : "No review in progress in cockpit, in any project of the workspace.";
 }
 const port = Number(opt("port") ?? 4173), host = opt("host") ?? "127.0.0.1";
 // The desktop app hands its token over; else one kept per project, so a page left open keeps
@@ -341,6 +366,8 @@ const routes: Record<string, Handler> = {
   "POST /api/git/discard": post(async ({ paths }) => { await git.discard(paths); await recompute(); }),
   "POST /api/git/switch": post(async (body) => { const r = await git.switchTo(body ?? {}); await recompute(); return r; }),
   "POST /api/git/commit": post(async ({ message }) => { const r = await git.commit(message); await recompute(); return r; }),
+  "POST /api/git/fetch": post(async () => { await git.fetch(); await recompute(); }),
+  "POST /api/git/pull": post(async () => { await git.pull(); await recompute(); }),
   "GET /api/git/diff": async (_req, res, url) => json(res, await git.fileDiff(q(url, "path"), q(url, "staged") === "1")),
   "GET /api/git/commit": async (_req, res, url) => { try { json(res, await git.commitPatch(q(url, "sha"))); } catch (e: any) { json(res, { error: e.message }, 400); } },
   // A web link (from the chat, say) in your browser: the desktop app's window can't open one itself.
@@ -365,6 +392,8 @@ const routes: Record<string, Handler> = {
 
   // review mode
   "GET /api/review/mrs": async (_req, res) => json(res, await review.mergeRequests()),
+  // This project's review for a sibling's agent (reviewForAgent): never asks the siblings in turn.
+  "GET /api/review/agent": async (_req, res) => { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).end(await ownReview()); },
   "GET /api/mrs": async (_req, res, url) => json(res, await tracker.get(q(url, "fresh") === "1")),
   "GET /api/git/mr": async (_req, res, url) => { const h = await git.head(); json(res, h.branch ? await review.branchMr(h.branch + "@" + h.head, q(url, "fresh") === "1") : { mr: null }); },
   "GET /api/review/branches": async (_req, res) => json(res, await review.branches()),
@@ -395,14 +424,14 @@ const routes: Record<string, Handler> = {
   "POST /api/chat/answer": post(({ id, allow }) => chat.answer(String(id), !!allow)),
   "POST /api/chat/stop": post(({ pane }) => chat.stop(pane)),
   "POST /api/chat/model": post(({ model }) => chat.setModel(String(model))),
-  "POST /api/chat/new": post(({ pane }) => chat.reset(pane)),
+  "POST /api/chat/new": post(() => chat.reset()),
   "POST /api/chat/open": post(({ pane, id }) => chat.open(pane, String(id))),
-  "POST /api/chat/tab": post(({ pane, key }) => chat.pick(pane, key)),
-  "POST /api/chat/tab/close": post(({ pane, key }) => chat.closeTab(pane, key)),
+  "POST /api/chat/tab": post(({ tab }) => chat.pick(tab)),
+  "POST /api/chat/tab/close": post(({ tab }) => chat.closeTab(tab)),
   // a conversation's own copy of the project: bring, discard, undo, fix (src/copies.ts)
   "POST /api/chat/copy": post(({ pane, what }) => chat.copy(pane, what)),
   "GET /api/chat/copy/diff": async (_req, res, url) => json(res, await chat.copyDiff(q(url, "id"), q(url, "path"))),
-  "POST /api/chat/split": post(() => chat.split()),
+  "POST /api/chat/split": post(({ pane }) => chat.split(pane)),
   "POST /api/chat/close": post(({ pane }) => chat.closePane(pane)),
   "POST /api/chat/delete": post(({ id }) => chat.remove(String(id))),
 

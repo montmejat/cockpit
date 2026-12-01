@@ -110,13 +110,15 @@ export function workspaceOf(root: string): Workspace | null {
   return null;
 }
 
-// What the chat's agent is told about the workspace, after its usual brief.
+// What the chat's agent is told about the workspace, after its usual brief (which describes every
+// project alike in a workspace, chat-brief.ts). The chat runs from one project (`here`), only
+// because a session needs a working directory: none of them comes first.
 export function workspaceBrief(w: Workspace, cockpit: string): string {
-  const others = w.projects.filter((p) => !p.here);
+  const here = w.projects.find((p) => p.here);
   const note = existsSync(w.system) ? readFileSync(w.system, "utf8").trim() : "";
   return [
-    `This project is part of the workspace "${w.name}": projects that work together as one system, all open in the owner's cockpit window.`,
-    w.projects.map((p) => `- ${p.name}${p.here ? " (this project)" : ""}: ${p.path}${p.summary ? " — " + p.summary : ""}`).join("\n"),
+    `You are working in the workspace "${w.name}": projects that work together as one system, all open in the owner's cockpit window. None of them is the main one.${here ? ` Your session starts in ${here.name} only because it needs a working directory (the git status above is that project's): don't take ${here.name} as what the owner means.` : ""} What the owner has open (a file, a diagram, a commit, a merge request) comes with their message in an <attached> block that names its project. When nothing says which project a request is about, find out from the code across the workspace, or ask in one short line; don't assume.`,
+    w.projects.map((p) => `- ${p.name}: ${p.path}${p.summary ? " — " + p.summary : ""}`).join("\n"),
     `You can read and change every project of the workspace: follow calls, types and messages across them instead of guessing, make a change that spans projects in each of them, and say which project a file is in. Their own ${ARCH_DIR}/ folders describe them; their module lists come from: cd ${cockpit} && npm run -s modules -- <project path> [filter]`,
     `How the projects fit together is kept in ${w.system}, shared by every project of the workspace: which project owns what, who calls whom and through which interface (library, protocol, topic, file), what they share, and how they are built together. Keep it short and true as you learn things; it is yours to edit, no need to ask.` +
       (note ? ` Its content now:\n\n${note}` : ` It doesn't exist yet: write a first version the first time this matters, from what the projects' code and docs say.`),

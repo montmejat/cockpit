@@ -30,3 +30,22 @@ test("a described project: its summary, features with modules, diagrams and guar
   assert.match(b, /- flow: how it flows/);
   assert.match(b, /This project has guardrails/);
 });
+
+test("a workspace: every project described alike, none called this project", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "cockpit-brief-ws-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const a = join(home, "a"), b = join(home, "b");
+  mkdirSync(join(a, ".cockpit/diagrams"), { recursive: true });
+  writeFileSync(join(a, ".cockpit/README.md"), "");
+  writeFileSync(join(a, ".cockpit/project.json"), JSON.stringify({ summary: "Project A.", features: [] }));
+  mkdirSync(b);
+  const { workspaceBrief } = await import("../src/workspace.ts");
+  const ws = { name: "w", dir: home, system: join(home, "SYSTEM.md"), projects: [
+    { name: "a", path: a, summary: null, here: false }, { name: "b", path: b, summary: null, here: true },
+  ] };
+  const all = brief(b, undefined, ws) + "\n\n" + workspaceBrief(ws, "/cockpit");
+  assert.doesNotMatch(all, /this project/i);
+  assert.match(all, /## a \(.*\)\n\nWhat it says now:\nProject A\./);
+  assert.match(all, /No \.cockpit\/ yet in b\./);
+  assert.match(all, /None of them is the main one\. Your session starts in b only because/);
+});

@@ -182,7 +182,7 @@ header .revpill button{border:0;background:none;color:var(--muted);padding:0 5px
 /* center: tabs, then a diagram or code */
 #center{flex:1;min-width:0;display:flex;flex-direction:column}
 /* Center tabs, libadwaita-like: rounded tabs on the bar, the open one raised like a card. The map is the same tab, icon only. */
-#tabbar{height:var(--bar-h);padding:0 6px;margin:0;border-bottom:1px solid var(--line);background:var(--bg);flex-shrink:0}
+#tabbar{height:var(--bar-h);padding:0 6px;margin:0;border-bottom:1px solid var(--line);background:var(--side);flex-shrink:0}
 .ctab .ti{color:var(--accent);font-size:var(--fs-xs);flex:none}.ctab .mark{margin-left:0}
 .seg.maptab{padding:0 9px}.seg.maptab.on{color:var(--accent)}
 .maptab + .ctab{margin-left:6px}.maptab + .ctab::before{content:"";position:absolute;left:-6px;top:6px;bottom:6px;width:1px;background:var(--line)}
@@ -484,12 +484,17 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 /* a tab's agent finished while you looked elsewhere */
 .cunread{flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .ctools .segs{flex:0 1 auto}.ctools .seg{max-width:150px}
+/* the chat's tabs (Chats.svelte), over the shown tab's panes; a pane's bar names its conversation */
+.cbar{display:flex;align-items:center;gap:6px;height:var(--bar-h);flex-shrink:0;padding:0 8px;border-bottom:1px solid var(--line);background:var(--side)}
+.cbar .segs{flex:0 1 auto}.cbar .seg{max-width:220px}
+.ctitle{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
 .chist{display:inline-flex;align-items:center;gap:4px;flex:none}
 .cfind{width:100%;box-sizing:border-box;height:var(--ctl);margin:0 0 4px;padding:0 8px;font:inherit;font-size:var(--fs-s);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);outline:none}.cfind:focus{border-color:var(--accent)}
 .chat.compact .clist{max-height:50vh}.cpane:last-child:not(:first-child) .chat.compact .clist{top:auto;bottom:100%}
 .cwork{display:inline-flex;align-items:center;gap:6px}
-.clist{position:absolute;z-index:30;top:calc(var(--bar-h) - 2px);left:8px;right:8px;max-height:60%;overflow:auto;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-pop)}
+.clist{position:absolute;z-index:30;top:calc(var(--bar-h) - 2px);left:8px;right:8px;max-height:60%;display:flex;flex-direction:column;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-pop)}
 .clist p{padding:4px 12px;margin:0}
+.clscroll{flex:0 1 auto;min-height:0;overflow:auto}
 /* the conversations: rounded rows, the whole row lights up; the open one is raised like a tab */
 .csrow{display:flex;align-items:center;gap:4px;padding-right:8px;border-radius:var(--r-m)}.csrow+.csrow{margin-top:1px}.csrow:hover{background:var(--btn)}
 button.csess{display:flex;flex-direction:column;flex:1;min-width:0;padding:5px 8px}button.csess:hover,button.csess:active{background:none}button.csess:focus-visible{border-radius:var(--r-m)}
@@ -673,6 +678,12 @@ button.gpbtn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 .ghead{display:flex;align-items:center;gap:6px;padding:0 10px;margin-top:12px;height:24px}
 .glabel{flex:1;display:flex;align-items:center;gap:4px;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
 .gsync{flex:none;color:var(--ok);font-size:var(--fs-s)}
+/* fetch on the branch line; ↓N pulls */
+button.gfetch{display:grid;place-items:center;flex:none;width:var(--ctl-s);height:var(--ctl-s);padding:0;border-radius:var(--r-s)}
+button.gfetch svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+button.gfetch:hover:not(:disabled){background:var(--btn)}
+button.chip-s.gpull{border:0;cursor:pointer;font:inherit;font-size:var(--fs-xs)}button.chip-s.gpull:hover:not(:disabled){background:color-mix(in oklab,var(--warn) 26%,transparent)}
+.gremerr{display:flex;align-items:flex-start;gap:6px}.gremerr button{margin-left:auto;flex:none}
 
 .chev{display:inline-block;width:10px;transition:transform .12s;font-size:var(--fs-xs)}.chev.shut{transform:rotate(-90deg)}
 .gcount{font-size:var(--fs-xs);letter-spacing:0;font-weight:600;background:var(--btn);border-radius:var(--r-l);padding:0 6px;margin-left:4px}
@@ -792,6 +803,8 @@ button.lrow:hover{background:var(--btn)}
 #project .subhead h2{margin:0}
 .lrow .pval{margin-left:auto;color:var(--muted);font-size:var(--fs-s);display:flex;gap:8px}.lrow .pval.bad{color:var(--bad)}.lrow .pval.warn{color:var(--warn)}
 .pdot{display:inline-flex;align-items:center;gap:4px}.pchev{color:var(--muted)}
+.lrow .psync{flex:none;fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.lrow .psync.busy{stroke:var(--accent);animation:spin .9s linear infinite}
+button.lrow:disabled{opacity:1;cursor:default}button.lrow:disabled:hover{background:none}
 /* the card over the map: the picked box, or the diagram */
 #ncard{top:8px;right:12px;z-index:8;width:min(340px,calc(100% - 24px));max-height:calc(100% - 64px);overflow:auto;padding:10px 14px 12px}
 .nchead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -6px 0 0}

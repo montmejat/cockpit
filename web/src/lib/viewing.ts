@@ -1,10 +1,11 @@
 // What you have open in cockpit, said to the agent with your message, so "this", "here" or "that
 // function" need no path: the file (the lines on screen, the selection), the diff, the commit, or
-// the diagram (and the box picked on it). The chat shows it as a chip over the message box and
-// sends it when it changed since the last message (Chat.svelte).
+// the diagram (and the box picked on it), and the merge request under review in any project of
+// the window. The chat shows it as a chip over the message box and sends it when it changed since
+// the last message (Chat.svelte).
 
 import { byId, cur, looking, mp, ui } from "./state.svelte";
-import { projectNamed, split } from "./projects.svelte";
+import { projectNamed, projects, split } from "./projects.svelte";
 
 export type Viewing = { key: string; label: string; text: string };
 
@@ -16,9 +17,32 @@ function fileOf(pagePath: string) {
   return { file: at.p.path ? at.p.path.replace(/\/$/, "") + "/" + at.path : at.path, project: at.p.name, rel: at.path };
 }
 
+// The review open in the window's projects (a merge request, or a branch picked by hand): what
+// "this MR" or "the review" means.
+function reviewing(): Viewing[] {
+  return projects.flatMap((p) => {
+    const r = p.L.review;
+    if (!r) return [];
+    const root = p.path.replace(/\/$/, "");
+    const what = r.mr ? `merge request ${r.mr.ref} "${r.mr.title}" by ${r.mr.author} (${r.mr.url})` : `the branch ${r.branch}, picked by hand (no merge request)`;
+    const text = `The owner is reviewing ${what} in project ${p.name} (${root}): ${r.branch} against ${r.target}, ${r.files.length} file${r.files.length === 1 ? "" : "s"} changed` +
+      (r.base ? `; its diff: git -C ${root} diff ${r.base}` : "") + "." +
+      (r.mr ? ` Its discussions: the mcp__cockpit__review_threads tool with project "${p.name}".` : "");
+    return [{ key: `r:${p.name}:${r.mr?.ref ?? r.branch}`, label: r.mr ? `MR ${r.mr.ref}` : `review ${r.branch}`, text }];
+  });
+}
+
 export function viewing(): Viewing | null {
+  const tab = viewingTab(), revs = reviewing();
+  if (!revs.length) return tab;
+  const key = [tab?.key ?? "", ...revs.map((r) => r.key)].join("|");
+  const label = [tab?.label, ...revs.map((r) => r.label)].filter(Boolean).join(" · ");
+  return { key, label, text: (tab?.text ?? INTRO.trimEnd()) + "\n" + revs.map((r) => r.text).join("\n") };
+}
+
+function viewingTab(): Viewing | null {
   const t = cur();
-  if (!t) return null;
+  if (!t || ui.home) return null; // Home sits over the tabs: none of them is on screen
   if (t.kind === "file") {
     const f = fileOf(t.path), mine = looking.path === t.path;
     const sel = mine ? looking.sel : null, lo = mine ? looking.lo : 0, hi = mine ? looking.hi : 0;

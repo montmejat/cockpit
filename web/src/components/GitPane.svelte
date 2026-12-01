@@ -85,9 +85,17 @@
   const P = $derived(L.private);
   const hasDesc = $derived(L.files.some((f) => f.startsWith(".cockpit/")));
   let pErr = $state("");
-  // Private and nothing to say (a sync running included): just an icon on the branch line.
+  // Private and nothing to say (a sync running included): the project panel shows it (ProjectPane.svelte).
   const quietPriv = $derived(!!P && P.mode === "on" && !P.note && !P.error && !pErr);
   const privPost = (path: string) => { pErr = ""; api.post(B + path, {}).then((r) => { if (r?.error) pErr = r.error; }).catch((e) => (pErr = String(e))); };
+  // ---- fetch and pull (fast-forward only) from the branch line ----
+  let remoteBusy = $state(""), remoteErr = $state("");
+  async function remote(what: "fetch" | "pull") {
+    remoteBusy = what === "fetch" ? "fetching" : "pulling"; remoteErr = "";
+    const r = await api.post(B + "api/git/" + what, {}).catch((e) => ({ error: String(e) }));
+    remoteBusy = "";
+    if (r?.error) remoteErr = r.error;
+  }
   const ago = (t: number) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; };
   const ST: Record<string, string> = { A: "A", M: "M", D: "D", T: "M" };
 
@@ -270,20 +278,14 @@
         <!-- origin/<this branch> says nothing the branch name doesn't: shown only when it's another one -->
         {#if g.upstream !== "origin/" + g.branch}<span class="gup" title="upstream: {g.upstream}">{g.upstream}</span>{/if}
         {#if g.ahead}<span class="chip-s ahead" title="{g.ahead} commit{g.ahead > 1 ? 's' : ''} to push to {g.upstream}">↑{g.ahead}</span>{/if}
-        {#if g.behind}<span class="chip-s behind" title="{g.behind} commit{g.behind > 1 ? 's' : ''} to pull from {g.upstream}">↓{g.behind}</span>{/if}
+        {#if g.behind}<button class="chip-s behind gpull" disabled={!!remoteBusy} onclick={() => remote("pull")} title="{g.behind} commit{g.behind > 1 ? 's' : ''} to pull from {g.upstream}: click to pull (fast-forward only)">↓{g.behind}</button>{/if}
         {#if !g.ahead && !g.behind}<span class="gsync" title="in sync with {g.upstream}">✓</span>{/if}
       {:else}<span class="gup" title="this branch has no upstream">local</span>{/if}
+      <!-- fetch: what the server has, so ↑/↓ and the history are up to date -->
+      <button class="gicon gfetch" class:busy={!!remoteBusy} disabled={!!remoteBusy} onclick={() => remote("fetch")} title={remoteBusy ? remoteBusy + "…" : "Fetch from the server (all remotes): updates ↑/↓ and the history, changes no files"} aria-label="Fetch">{#if remoteBusy}<span class="spin"></span>{:else}<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5" /></svg>{/if}</button>
       <span class="grow"></span>
       <!-- no PR info: a faint mark, the reason on hover -->
       {#if !prMr && mrErr}<span class="gproff" title={mrNote + "\n" + mrErr}><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 3v10M11.5 7v6M4.5 3.2a1.3 1.3 0 1 0 0 .1M11.5 12.8a1.3 1.3 0 1 0 0 .1M11.5 7c0-2-1-3-3-3H7" /></svg></span>{/if}
-      {#if quietPriv}
-        <!-- .cockpit/ kept private: a lock that syncs on a click (spins while syncing); the rest on hover -->
-        {@const tip = `.cockpit/ is private: kept out of the project's git (.git/info/exclude), it follows your branches${P!.remote ? ` and syncs to ${P!.remote}\n${P!.synced ? "synced " + ago(P!.synced) : "not synced yet"} · click to sync now` : "\non this machine only"}`}
-        <button class="gpicon" class:busy={!!P!.busy} disabled={!P!.remote || !!P!.busy} onclick={() => privPost("api/private/sync")} title={P!.busy || tip} aria-label=".cockpit/ private: sync">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="3.5" y="7" width="9" height="7" rx="1.6" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
-          {#if P!.remote}<svg class="gpsync" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5" /></svg>{/if}
-        </button>
-      {/if}
       {#if !R}
         <!-- review: a small link, as quiet as the line's other marks -->
         <span class="gsplit" class:open={picking}>
@@ -293,6 +295,7 @@
       {/if}
     </div>
     <!-- the open MRs to review, in a block the review button opens into (its background runs down into it) -->
+    {#if remoteErr}<div class="gperr gremerr">{remoteErr}<button class="gicon" onclick={() => (remoteErr = "")} title="Dismiss" aria-label="Dismiss">×</button></div>{/if}
     {#if picking && !R}
       <div class="gpick">
         <MrList {p} compact onpick={(m) => { if (!busy) startMr(m); }} onall={() => { picking = false; openMrs(p.here ? undefined : p.name); }} />

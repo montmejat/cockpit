@@ -1,20 +1,24 @@
 <script lang="ts">
-  // The chat panes, stacked top to bottom (one by default; "split" adds one below). The server
-  // (src/chat.ts) decides which conversations each pane has tabs for; this follows its one event
-  // stream and hands each pane what is meant for it. With several, the handle between two drags to
-  // resize them (double-click: the same height again) and a pane's bar drags it up or down; both are
-  // kept (here, in the page's storage). In the desktop app, an agent that finishes or needs you while
+  // The chat's tabs, along the top, and the shown tab's panes, stacked top to bottom (one by default;
+  // a pane's "split" adds one under it, in the same tab), each one conversation. The server
+  // (src/chat.ts) keeps the tabs and panes; this follows its one event stream and hands each pane
+  // what is meant for it. With several panes, the handle between two drags to resize them
+  // (double-click: the same height again) and a pane's bar drags it up or down; both are kept (here,
+  // in the page's storage). Ctrl+PageUp / Ctrl+PageDown: the tab before or after. In the desktop app, an agent that finishes or needs you while
   // you're in another window says so in a notification.
   import { onMount } from "svelte";
+  import { api } from "../lib/code";
   import { chatFocus, S, store } from "../lib/state.svelte";
-  import type { ChatAgent, ChatTabs } from "../lib/types";
+  import type { ChatAgent, ChatSession, ChatTabs } from "../lib/types";
   import Chat from "./Chat.svelte";
+  import IconButton from "./ui/IconButton.svelte";
+  import Tab from "./ui/Tab.svelte";
 
   let { hidden, onactivity }: { hidden: boolean; onactivity: (ask: boolean) => void } = $props();
 
   type Ev = { type: string; pane?: number; [k: string]: any };
   let ids = $state<number[]>([]);
-  let agents = $state<ChatAgent[]>([]), tabs = $state<ChatTabs>([]);
+  let agents = $state<ChatAgent[]>([]), tabs = $state<ChatTabs>([]), on = $state(0);
   // Each pane's latest whole conversation, for a pane that mounts after it came; and its listener.
   const snaps = new Map<number, Ev>();
   const subs = new Map<number, (e: Ev) => void>();
@@ -111,20 +115,43 @@
   }
   const about = (a: ChatAgent) => [S.project, a.preview.split("\n")[0].slice(0, 120)].filter(Boolean).join(": ");
 
+  // The tabs: each named after its panes' conversations ("Chat 3", or its /rename title), with how
+  // they are (one waiting for you, working, finished unseen). Names are asked again for one not
+  // known yet (a new conversation is listed from its first reply).
+  let names = $state<ChatSession[]>([]);
+  const asked = new Set<string>();
+  $effect(() => {
+    const unknown = agents.flatMap((a) => (a.tab != null && a.session && !asked.has(a.session) ? [a.session] : []));
+    if (!unknown.length) return;
+    for (const s of unknown) asked.add(s);
+    api.get<ChatSession[]>("api/chat/sessions").then((l) => { if (Array.isArray(l)) names = l; }).catch(() => {});
+  });
+  const agentOf = (key: number) => agents.find((a) => a.key === key);
+  const nameOf = (a: ChatAgent | undefined) => (a?.session && names.find((x) => x.id === a.session)?.title) || (a?.session ? "Chat" : "New chat");
+  const tabAgents = (t: ChatTabs[number]) => t.panes.flatMap((p) => agentOf(p.key) ?? []);
+  const pick = (id: number) => { if (id !== on) api.post("api/chat/tab", { tab: id }); };
+  const closeTab = (id: number) => api.post("api/chat/tab/close", { tab: id });
+  function tabKeys(e: KeyboardEvent) {
+    if (!e.ctrlKey || e.altKey || e.metaKey || (e.key !== "PageUp" && e.key !== "PageDown") || tabs.length < 2) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = tabs.findIndex((t) => t.id === on), n = tabs.length;
+    pick(tabs[(i + (e.key === "PageDown" ? 1 : n - 1)) % n].id);
+  }
+
   onMount(() => {
     const es = new EventSource("api/chat/events");
     es.onmessage = (m) => {
       const e: Ev = JSON.parse(m.data);
       if (e.type === "init") {
         for (const p of e.panes) { const s = { ...p, type: "pane" }; snaps.set(p.pane, s); subs.get(p.pane)?.(s); }
-        agents = e.agents; tabs = e.tabs;
-        setIds(e.panes.map((p: Ev) => p.pane));
+        agents = e.agents; tabs = e.tabs; on = e.on;
+        setIds(e.ids);
       } else if (e.type === "panes") setIds(e.ids);
       else if (e.type === "agents") {
         // a conversation no pane shows started waiting for an Allow/Deny
         const asked = e.agents.some((a: ChatAgent) => a.asking && a.pane == null && !agents.some((b) => b.session === a.session && b.asking));
         tell(agents, e.agents);
-        agents = e.agents; tabs = e.tabs;
+        agents = e.agents; tabs = e.tabs; on = e.on;
         if (asked) onactivity(true);
       } else if (e.pane != null) {
         if (e.type === "pane") snaps.set(e.pane, e);
@@ -135,11 +162,26 @@
   });
 </script>
 
-<div class="chats" class:hide={hidden} class:many={shown.length > 1} class:dragging={!!drag} bind:this={box}>
+<div class="chats" class:hide={hidden} class:many={shown.length > 1} class:dragging={!!drag} bind:this={box} onkeydown={tabKeys} role="presentation">
+  <div class="cbar">
+    <div class="segs" role="tablist" aria-label="Chat tabs">
+      {#each tabs as t (t.id)}
+        {@const as = tabAgents(t)}
+        <Tab on={t.id === on} title={as.map((a) => a.preview || "A new conversation").join("\n\n")} onselect={() => pick(t.id)}
+          onclose={tabs.length > 1 || as.some((a) => a.session) ? () => closeTab(t.id) : undefined}
+          closeLabel="Close this tab (its conversations stay in the history, and keep working if they are)">
+          {#if as.some((a) => a.asking)}<span class="cstate asking" title="Waiting for you">!</span>{:else if as.some((a) => a.busy)}<span class="spin"></span>{:else if as.some((a) => a.unread)}<span class="cunread" title="Finished"></span>{/if}<span class="ctname">{as.map(nameOf).join(" | ")}</span>
+        </Tab>
+      {/each}
+    </div>
+    <IconButton label="New tab: a new conversation" onclick={() => api.post("api/chat/new")}>
+      <path d="M8 3.5v9M3.5 8h9" />
+    </IconButton>
+  </div>
   {#each shown as id, i (id)}
     {#if i > 0}<div class="csplit" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click for the same height" onpointerdown={(e) => resize(e, i)} ondblclick={() => even(i)}></div>{/if}
     <div class="cpane" class:lifted={drag?.id === id} data-cpane={id} style:flex-grow={grow[id]} bind:clientHeight={heights[id]} onpointerdown={(e) => grab(e, id)} role="presentation">
-      <Chat pane={id} {hidden} {onactivity} {agents} tabs={tabs.find((t) => t.pane === id) ?? null} compact={shown.length > 1 && (heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1} />
+      <Chat pane={id} {hidden} {onactivity} {agents} compact={shown.length > 1 && (heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1 || tabs.length > 1} />
     </div>
   {/each}
   {#if drag}<div class="cdrop" style:top="{drag.y}px"></div>{/if}

@@ -1,9 +1,9 @@
 <script lang="ts">
-  // One chat pane (Chats.svelte stacks them). Cockpit runs the agent itself (src/chat.ts); the pane follows it live:
-  // replies stream in, tool calls show as one line each (click for more), auto mode's questions
-  // as Allow/Deny cards. The bar has a tab per open conversation (each shows whether its agent works,
-  // waits for you, or finished unseen); the clock opens the history: every past conversation, to
-  // search and reopen, and how many agents work with no tab. An agent with
+  // One chat pane: one conversation (Chats.svelte has the tabs, and stacks a tab's panes). Cockpit
+  // runs the agent itself (src/chat.ts); the pane follows it live: replies stream in, tool calls show
+  // as one line each (click for more), auto mode's questions as Allow/Deny cards. The bar names the
+  // conversation; the clock opens the history: every past conversation, to search and reopen, and
+  // how many agents work with no tab. An agent with
   // its own copy of the project (src/copies.ts) has its changes over the message box, to bring in. The ring by "send" shows how full this conversation is, and
   // hovering it, how much of your plan's limits you've used.
   import { onMount, tick, untrack } from "svelte";
@@ -11,14 +11,15 @@
   import { projects } from "../lib/projects.svelte";
   import { viewing } from "../lib/viewing";
   import { chatAttach, chatDraft, chatFocus, copyRev, openCopyDiff, openFile, S, type ChatAttached } from "../lib/state.svelte";
-  import type { ChatAgent, ChatCopy, ChatTabs, ChatItem, ChatSession, Usage } from "../lib/types";
+  import type { ChatAgent, ChatCopy, ChatItem, ChatSession, Usage } from "../lib/types";
   import IconButton from "./ui/IconButton.svelte";
+  import { crisp } from "../lib/crisp";
   import Tab from "./ui/Tab.svelte";
   import Menu from "./ui/Menu.svelte";
 
-  let { pane, hidden, onactivity, agents, tabs, compact, listen, closable }: {
+  let { pane, hidden, onactivity, agents, compact, listen, closable }: {
     pane: number; hidden: boolean; onactivity: (ask: boolean) => void; agents: ChatAgent[];
-    tabs: ChatTabs[number] | null; compact: boolean;
+    compact: boolean;
     listen: (pane: number, f: (e: any) => void) => () => void; closable: boolean;
   } = $props();
 
@@ -50,9 +51,10 @@
   };
   // The agents working on conversations with no tab, and those of them waiting for an Allow/Deny.
   const others = $derived(agents.filter((a) => a.tab == null && (a.busy || a.asking)));
-  const mine = $derived((tabs?.keys ?? []).flatMap((k) => agents.filter((a) => a.key === k)));
-  let key = 0; // the conversation shown
-  // What each tab has in its message box.
+  let key = $state(0); // the conversation shown
+  const mine = $derived(agents.filter((a) => a.key === key));
+  const me = $derived(mine[0]);
+  // What each conversation shown here had in the message box.
   const drafts = new Map<number, { text: string; images: Pasted[]; attached: ChatAttached[] }>();
   const othersAsking = $derived(others.filter((a) => a.asking).length);
   let text = $state("");
@@ -212,7 +214,19 @@
   }
   function onPaste(e: ClipboardEvent) {
     const files = [...(e.clipboardData?.items ?? [])].filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter((f): f is File => !!f);
-    if (files.length) { e.preventDefault(); addImages(files); }
+    if (files.length) { e.preventDefault(); addImages(files); return; }
+    // The desktop app (WebKitGTK 6) hands the page no image: a screenshot pastes nothing, an image
+    // file copied pastes its path. The app reads the clipboard's image itself; no image, the text goes in.
+    const txt = e.clipboardData?.getData("text/plain") ?? "", t = txt.trim();
+    const imgPath = !t.includes("\n") && /^(file:\/\/)?\/.*\.(png|jpe?g|gif|webp|bmp|tiff?|avif|heic)$/i.test(t);
+    const desk = window.cockpitDesktop;
+    if (!desk?.clipboardImage || (txt && !imgPath)) return;
+    e.preventDefault();
+    const el = e.currentTarget as HTMLTextAreaElement, from = el.selectionStart, to = el.selectionEnd;
+    desk.clipboardImage().then(async (img) => {
+      if (img?.data) { const b = await (await fetch(`data:${img.media};base64,${img.data}`)).blob(); addImages([new File([b], "pasted.png", { type: img.media })]); }
+      else if (txt) { el.setRangeText(txt, from, to, "end"); text = el.value; }
+    }).catch((err) => (pasteErr = "couldn't read the clipboard: " + err));
   }
   function onDrop(e: DragEvent) {
     const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
@@ -242,20 +256,12 @@
   // Agents started here whose conversation Claude Code doesn't list yet (no transcript so far).
   const unlisted = $derived(list ? others.filter((a) => !a.session || !list!.some((s) => s.id === a.session)) : []);
   const nameOf = (id: string | null) => (id && names.find((x) => x.id === id)?.title) || (id ? "Chat" : "New chat");
-  const select = (k: number) => { list = null; post("tab", { key: k }); };
-  // Ctrl+PageUp / Ctrl+PageDown: the tab before or after, as in the terminal.
-  function tabKeys(e: KeyboardEvent) {
-    if (!e.ctrlKey || e.altKey || e.metaKey || (e.key !== "PageUp" && e.key !== "PageDown") || mine.length < 2) return;
-    e.preventDefault(); e.stopPropagation();
-    const i = mine.findIndex((a) => a.key === tabs?.on), n = mine.length;
-    select(mine[(i + (e.key === "PageDown" ? 1 : n - 1)) % n].key);
-  }
   async function openSession(id: string) {
     list = null;
     const r = await api.post<{ pane?: number }>("api/chat/open", { pane, id });
     if (r?.pane != null) chatFocus.pane = r.pane;
   }
-  // The tabs' names ("Chat 3", or its /rename title), looked up once when it changes
+  // The conversation's name ("Chat 3", or its /rename title), looked up once when it changes
   // (a new conversation isn't listed until its first reply: asked again when a turn ends).
   let names = $state<ChatSession[]>([]);
   let listed = $state(false), listErr = $state(""); // asked at least once: an empty list then means no conversations yet
@@ -297,20 +303,11 @@
 
 {#snippet copyMark()}<svg class="ccopyi" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 3v10M5 9c0-2 6-1 6-4.5M5 3.2a1.2 1.2 0 1 0 0 .1M11 4.3a1.2 1.2 0 1 0 0 .1M5 12.8a1.2 1.2 0 1 0 0 .1" /></svg>{/snippet}
 
-<section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onkeydown={tabKeys} onfocusin={() => (chatFocus.pane = pane)}>
+<section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onfocusin={() => (chatFocus.pane = pane)}>
   <div class="ctools">
-    <div class="segs" role="tablist" aria-label="Open conversations">
-      {#each mine as a (a.key)}
-        <Tab on={a.key === tabs?.on} title={a.preview || "A new conversation"} onselect={() => { if (a.key !== tabs?.on) select(a.key); }}
-          onclose={mine.length > 1 || closable || a.session ? () => post("tab/close", { key: a.key }) : undefined}
-          closeLabel="Close this tab (the conversation stays in the history, and keeps working if it is)">
-          {#if a.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if a.busy}<span class="spin"></span>{:else if a.unread}<span class="cunread" title="Finished"></span>{/if}{#if a.copy}<span class="cmark" title="Works in its own copy of the project">{@render copyMark()}</span>{/if}<span class="ctname">{nameOf(a.session)}</span>
-        </Tab>
-      {/each}
-    </div>
-    <IconButton label="New conversation" onclick={() => { list = null; post("new"); }}>
-      <path d="M8 3.5v9M3.5 8h9" />
-    </IconButton>
+    <span class="ctitle" title={me?.preview || "A new conversation"}>
+      {#if me?.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if me?.busy}<span class="spin"></span>{/if}{#if me?.copy}<span class="cmark" title="Works in its own copy of the project">{@render copyMark()}</span>{/if}<span class="ctname">{nameOf(session)}</span>
+    </span>
     <span class="grow"></span>
     <span class="chist" bind:this={titleEl}>
       {#if others.length}<span class="cagents" class:asking={othersAsking > 0} title={othersAsking ? `${othersAsking} with no tab waiting for you` : `${others.length} more working, with no tab`}>{#if othersAsking}!{:else}<span class="spin"></span>{/if}{others.length}</span>{/if}
@@ -318,17 +315,20 @@
         <path d="M3.2 5.6A5.3 5.3 0 1 1 2.7 8M2.8 3v2.8h2.8M8 5.2V8l2 1.4" />
       </IconButton>
     </span>
-    <IconButton label="Split: another chat below" onclick={() => post("split")}>
+    <IconButton label="Split: another chat below, in this tab" onclick={() => post("split")}>
       <rect x="3" y="3" width="10" height="10" rx="1.5" /><path d="M3 8h10" />
     </IconButton>
-    {#if closable}<IconButton label="Close this pane (its conversations stay in the history, and keep working if they are)" onclick={() => post("close")}>
+    {#if closable}<IconButton label="Close this pane (its conversation stays in the history, and keeps working if it is)" onclick={() => post("close")}>
       <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
     </IconButton>{/if}
   </div>
   {#if list}
+    <!-- the frame (rounded, shadowed) doesn't scroll; the box inside it does, with square corners:
+         WebKitGTK draws a scroller clipped to rounded corners through a resampled layer (blurry) -->
     <div class="clist" bind:this={listEl}>
       <input class="cfind" type="search" placeholder="Search conversations" aria-label="Search conversations" bind:this={findEl} bind:value={find}
         onkeydown={(e) => { if (e.key === "Enter" && found.length) openSession(found[0].id); }} />
+      <div class="clscroll" use:crisp>
       {#if !list.length && !unlisted.length}<p class="muted">{!listed ? "loading…" : listErr ? "Couldn't list the conversations: " + listErr : "No conversations yet."}</p>
       {:else if find.trim() && !found.length}<p class="muted">Nothing matches.</p>{/if}
       {#each find.trim() ? [] : unlisted as a (a.session ?? a.preview)}
@@ -351,6 +351,7 @@
           {/if}
         </div>
       {/each}
+      </div>
     </div>
   {/if}
    <div class="msgs" bind:this={msgs} onscroll={() => (near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60)}>

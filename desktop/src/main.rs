@@ -59,6 +59,7 @@ const BRIDGE: &str = r#"(() => {
     close: () => call("close"),
     restart: () => call("restart"),
     notify: (title, body, urgent) => call("notify", { title, body, urgent }),
+    clipboardImage: () => call("clipboard_image"),
   };
 })();"#;
 
@@ -418,6 +419,8 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
             }
             answer(true.into())
         }
+        // The clipboard's image, for a paste into the chat: WebKitGTK 6 gives the page none.
+        "clipboard_image" => clipboard_image(win.clipboard(), answer),
         // A folder, for the page to use (a project to add to the workspace): its path, or null.
         "pick_folder" => pick_folder(move |p| answer(p.map(|p| serde_json::json!(p.to_string_lossy())).unwrap_or(serde_json::Value::Null))),
         "open_project" => {
@@ -434,6 +437,28 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
         }
         other => answer(serde_json::json!({ "error": format!("unknown call {other:?}") })),
     }
+}
+
+/// The clipboard's image as PNG ({ media, data: base64 }), or null: a picture (a screenshot, an
+/// image viewer's copy), else the first file copied (a file manager's copy) when it is an image.
+fn clipboard_image(cb: gdk::Clipboard, done: impl FnOnce(serde_json::Value) + 'static) {
+    glib::spawn_future_local(async move {
+        let png = |t: gdk::Texture| serde_json::json!({ "media": "image/png", "data": glib::base64_encode(&t.save_to_png_bytes()).as_str() });
+        let formats = cb.formats();
+        let mut out = None;
+        if formats.contains_type(gdk::Texture::static_type()) {
+            out = cb.read_texture_future().await.ok().flatten().map(png);
+        }
+        if out.is_none() && formats.contains_type(gdk::FileList::static_type()) {
+            if let Ok(v) = cb.read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT).await {
+                out = v.get::<gdk::FileList>().ok()
+                    .and_then(|l| l.files().into_iter().next())
+                    .and_then(|f| gdk::Texture::from_file(&f).ok())
+                    .map(png);
+            }
+        }
+        done(out.unwrap_or(serde_json::Value::Null));
+    });
 }
 
 // ---- Notifications -------------------------------------------------------------------------------

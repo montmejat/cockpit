@@ -10,10 +10,10 @@
 // at their end by chat-turn.ts; its brief is chat-brief.ts; plan usage is chat-usage.ts.
 //
 // Several agents can work at once: each conversation has its own Claude Code process while it
-// works. The page shows them in panes, stacked (one by default; split to add one below), each with
-// tabs: the conversations open in it, one of them shown. A conversation is open in one tab at most.
-// Showing another tab or closing one leaves its agent running, and the page gets a short list of
-// them (working, waiting for you). An agent that finishes its turn out of sight, with nothing left
+// works. The page shows them in tabs, one shown at a time; a tab is one conversation, or several
+// side by side when split (its panes, stacked, each one conversation). A conversation is open in one
+// pane at most. Showing another tab or closing one leaves its agents running, and the page gets a
+// short list of them (working, waiting for you). An agent that finishes its turn out of sight, with nothing left
 // running in the background, is put away (its process ends); its next message resumes its session.
 //
 // An agent that starts a turn while another works in the owner's files gets its own copy of the
@@ -41,15 +41,15 @@ import { createUsage } from "./chat-usage.ts";
 export { IMAGE_TYPES, type Image, type Item } from "./chat-items.ts";
 type Context = { used: number; max: number } | null;
 // Every agent cockpit holds: the ones in tabs, and those working in none. `key` names it (a new
-// conversation has no session yet). `pane`: the pane showing it, if one does; `tab`: the pane it has
-// a tab in. `unread`: it finished while no pane showed it. `copy`: it has
+// conversation has no session yet). `pane`: the pane showing it, if the shown tab has it; `tab`:
+// the tab it is in. `unread`: it finished while no pane showed it. `copy`: it has
 // its own copy of the project.
 export type AgentInfo = { key: number; session: string | null; busy: boolean; asking: boolean; unread: boolean; copy: boolean; preview: string; pane: number | null; tab: number | null };
 // What a conversation's copy holds, for its pane. `clash`: files that clashed when last brought in.
 // `doing`: an operation on it is under way.
 export type CopyView = { id: string; status: "open" | "discarded"; files: CopyFile[]; clash: string[]; doing: string } | null;
-// Each pane's tabs, in order, and the one it shows (agents' keys).
-export type Tabs = { pane: number; keys: number[]; on: number }[];
+// The tabs, in order: each one's panes, top to bottom, and the conversation each shows (agent's key).
+export type Tabs = { id: number; panes: { pane: number; key: number }[] }[];
 // What a pane shows: its conversation, whole.
 // A job the agent left running in the background (a shell command, a subagent), and since when.
 export type Background = { id: string; description: string; type: string; since: string };
@@ -59,9 +59,9 @@ type Event =
   | { type: "delta"; pane: number; id: string; text: string } // more text for a streamed reply
   | { type: "state"; pane: number; busy: boolean; background: Background[]; model: string; context: Context; session: string | null; copy: CopyView }
   | { type: "pane" } & PaneSnap // a pane now shows another conversation
-  | { type: "panes"; ids: number[] } // panes split or closed, top to bottom
-  | { type: "agents"; agents: AgentInfo[]; tabs: Tabs }
-  | { type: "init"; panes: PaneSnap[]; agents: AgentInfo[]; tabs: Tabs };
+  | { type: "panes"; ids: number[] } // the shown tab's panes, top to bottom: split, closed, or another tab
+  | { type: "agents"; agents: AgentInfo[]; tabs: Tabs; on: number }
+  | { type: "init"; panes: PaneSnap[]; ids: number[]; agents: AgentInfo[]; tabs: Tabs; on: number };
 
 const MAX_PANES = 4;
 const EDITS = "Edit|Write|MultiEdit|NotebookEdit";
@@ -88,7 +88,7 @@ function inbox() {
 
 // Tools cockpit gives the agent: read the owner's terminals, and the review in progress with its
 // merge request's discussions.
-function cockpitTools(terms: Terminals, review: () => Promise<string>) {
+function cockpitTools(terms: Terminals, review: (project?: string) => Promise<string>) {
   return createSdkMcpServer({
     name: "cockpit",
     tools: [tool(
@@ -99,9 +99,9 @@ function cockpitTools(terms: Terminals, review: () => Promise<string>) {
       { annotations: { readOnlyHint: true } },
     ), tool(
       "review_threads",
-      "The merge request (or pull request) the owner is reviewing in cockpit, its diff command, and every discussion on it as the forge has it now: who commented, on which file and line (or on the whole request), what they said, the replies, and whether it is resolved. Use it when the owner asks about the review or about someone's comment.",
-      {},
-      async () => ({ content: [{ type: "text", text: await review() }] }),
+      "The merge request (or pull request) the owner is reviewing in cockpit, its diff command, and every discussion on it as the forge has it now: who commented, on which file and line (or on the whole request), what they said, the replies, and whether it is resolved. Use it when the owner asks about the review or about someone's comment. In a workspace the review can be in any of its projects.",
+      { project: z.string().optional().describe("in a workspace, the project whose review to read (its name); every review open in the workspace when left out") },
+      async ({ project }) => ({ content: [{ type: "text", text: await review(project) }] }),
       { annotations: { readOnlyHint: true } },
     )],
   });
@@ -126,7 +126,7 @@ export function outside(root: string, copy: string, input: any): string | null {
 // `workspace`: the workspace this project is viewed in, if any (workspace.ts). `review`: the review
 // in progress and its discussions, as text (project-server.ts). `run`: Claude Code (tests give their own).
 export function createChat(root: string, project: string, terms: Terminals, index: ReturnType<typeof createIndex>, onChecks?: () => void, workspace: () => Workspace | null = () => null,
-  review: () => Promise<string> = async () => "No review in progress in cockpit.", run: typeof query = query) {
+  review: (project?: string) => Promise<string> = async () => "No review in progress in cockpit.", run: typeof query = query) {
   const dir = join(outDir(project), "chats");
   mkdirSync(dir, { recursive: true });
   // Conversation ids are Claude Code's session UUIDs; anything else from the page is refused, so
@@ -167,23 +167,28 @@ export function createChat(root: string, project: string, terms: Terminals, inde
 
   type Agent = ReturnType<typeof agent>;
   const agents: Agent[] = [];
-  // The panes, top to bottom; ids stay with a pane while others are closed. `agent` is the tab shown.
-  type Pane = { id: number; tabs: Agent[]; agent: Agent };
-  const panes: Pane[] = [];
-  let paneSeq = 0, keySeq = 0;
-  const paneOf = (id: unknown) => panes.find((p) => p.id === Number(id)) ?? panes[0]; // none given: the top one
-  const isShown = (a: Agent) => panes.some((p) => p.agent === a);
-  const tabOf = (a: Agent) => panes.find((p) => p.tabs.includes(a));
+  // The tabs, in order, and the one shown. A tab's panes are stacked top to bottom, each showing one
+  // conversation; ids stay with a pane or a tab while others are closed.
+  type Pane = { id: number; agent: Agent };
+  type Tab = { id: number; panes: Pane[] };
+  const tabList: Tab[] = [];
+  let on: Tab;
+  let paneSeq = 0, tabSeq = 0, keySeq = 0;
+  const allPanes = () => tabList.flatMap((t) => t.panes);
+  const paneOf = (id: unknown) => allPanes().find((p) => p.id === Number(id)) ?? on.panes[0]; // none given: the shown tab's top one
+  const tabOfPane = (p: Pane) => tabList.find((t) => t.panes.includes(p))!;
+  const isShown = (a: Agent) => on.panes.some((p) => p.agent === a);
+  const tabOf = (a: Agent) => tabList.find((t) => t.panes.some((p) => p.agent === a));
   const snap = (p: Pane): PaneSnap => ({ pane: p.id, ...p.agent.snapshot() });
-  const saveMeta = () => writeFileSync(metaFile, JSON.stringify({ sessions: panes.map((p) => p.agent.session), tabs: panes.map((p) => p.tabs.map((a) => a.session)), model }));
+  const saveMeta = () => writeFileSync(metaFile, JSON.stringify({ layout: { tabs: tabList.map((t) => t.panes.map((p) => p.agent.session)), on: tabList.indexOf(on) }, model }));
   const info = (): AgentInfo[] => agents.map((a) => ({
     key: a.key, session: a.session, busy: a.working, asking: a.asking(), unread: a.unread, copy: a.hasCopy, preview: a.preview(),
-    pane: panes.find((p) => p.agent === a)?.id ?? null, tab: tabOf(a)?.id ?? null,
+    pane: on.panes.find((p) => p.agent === a)?.id ?? null, tab: tabOf(a)?.id ?? null,
   }));
-  const tabs = (): Tabs => panes.map((p) => ({ pane: p.id, keys: p.tabs.map((a) => a.key), on: p.agent.key }));
+  const tabs = (): Tabs => tabList.map((t) => ({ id: t.id, panes: t.panes.map((p) => ({ pane: p.id, key: p.agent.key })) }));
   let lastInfo = "";
   const agentsChanged = () => {
-    const e = { type: "agents" as const, agents: info(), tabs: tabs() }, j = JSON.stringify(e);
+    const e = { type: "agents" as const, agents: info(), tabs: tabs(), on: on.id }, j = JSON.stringify(e);
     if (j !== lastInfo) { lastInfo = j; emit(e); }
   };
 
@@ -214,7 +219,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     const shown = () => isShown(self);
     // To each pane showing this conversation (usually one, none when it works out of sight).
     const toPanes = (e: { type: "item"; item: Item } | { type: "delta"; id: string; text: string } | { type: "state"; busy: boolean; background: Background[]; model: string; context: Context; session: string | null; copy: CopyView }) => {
-      for (const p of panes) if (p.agent === self) emit({ ...e, pane: p.id } as Event);
+      for (const p of allPanes()) if (p.agent === self) emit({ ...e, pane: p.id } as Event);
     };
     let saveTimer: NodeJS.Timeout | null = null;
     const flush = () => {
@@ -353,7 +358,7 @@ export function createChat(root: string, project: string, terms: Terminals, inde
           // workspace's SYSTEM.md; the brief says what each project is. Read when a conversation
           // starts, so a change to the workspace shows from the next one.
           ...(ws ? { additionalDirectories: [...ws.projects.filter((p) => !p.here).map((p) => p.path), ws.dir] } : {}),
-          systemPrompt: { type: "preset", preset: "claude_code", append: brief(root, copy && at === copy.dir ? { dir: at, state: copyState(copy) } : undefined) + (ws ? "\n\n" + workspaceBrief(ws, COCKPIT) : "") },
+          systemPrompt: { type: "preset", preset: "claude_code", append: brief(root, copy && at === copy.dir ? { dir: at, state: copyState(copy) } : undefined, ws) +(ws ? "\n\n" + workspaceBrief(ws, COCKPIT) : "") },
           disallowedTools: ["AskUserQuestion"], // the agent asks in the chat instead
           mcpServers: { cockpit: cockpitTools(terms, review) },
           allowedTools: ["mcp__cockpit__terminals", "mcp__cockpit__review_threads"],
@@ -528,8 +533,8 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     return self;
   }
 
-  // An agent no pane shows any more: it keeps working if it is; idle, its process ends, and it is
-  // forgotten unless it has a tab.
+  // An agent the shown tab doesn't show: it keeps working if it is; idle, its process ends, and it is
+  // forgotten unless a tab has it.
   function putAway(a: Agent) {
     if (isShown(a)) return;
     if (!a.working) {
@@ -539,14 +544,11 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     }
     agentsChanged();
   }
-  // Show `a` in a pane: its tab, else a new one beside the one shown (taking its place if that's a new
-  // conversation left empty). The page gets its whole conversation there.
+  // Show `a` in a pane instead of what it showed. The page gets its whole conversation there.
   function show(pane: Pane, a: Agent) {
-    const was = pane.agent, opens = !pane.tabs.includes(a);
-    if (opens) pane.tabs.splice(pane.tabs.indexOf(was) + 1, 0, a);
-    if (opens && was.blank) pane.tabs.splice(pane.tabs.indexOf(was), 1);
+    const was = pane.agent;
     pane.agent = a;
-    a.seen();
+    if (isShown(a)) a.seen();
     if (!agents.includes(a)) agents.push(a);
     if (was !== a) putAway(was);
     saveMeta();
@@ -554,30 +556,58 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     agentsChanged();
     void a.estimate();
   }
+  // Show another tab: its conversations are seen; the ones left keep working, or rest.
+  function activate(t: Tab) {
+    if (t === on) return;
+    const was = on;
+    on = t;
+    for (const p of t.panes) p.agent.seen();
+    for (const p of was.panes) putAway(p.agent);
+    panesChanged();
+  }
+  // A new tab, right after the shown one, on `a`; it is shown.
+  function newTab(a: Agent) {
+    const p: Pane = { id: ++paneSeq, agent: a }, t: Tab = { id: ++tabSeq, panes: [p] };
+    tabList.splice(on ? tabList.indexOf(on) + 1 : tabList.length, 0, t);
+    if (!agents.includes(a)) agents.push(a);
+    emit({ type: "pane", ...snap(p) });
+    if (on) activate(t); else on = t;
+    void a.estimate();
+    return p;
+  }
+  const blankTab = (t: Tab) => t.panes.length === 1 && t.panes[0].agent.blank;
 
   const plan = createUsage(root, () => model, () => agents.find((a) => a.q)?.q ?? null);
 
-  // The panes and tabs as they were left. `sessions` is what each pane showed; `tabs` came later.
-  const opened: unknown[] = Array.isArray(meta.sessions) && meta.sessions.length ? meta.sessions.slice(0, MAX_PANES) : [meta.session];
-  opened.forEach((s, n) => {
-    const open = (x: unknown) => {
-      if (typeof x !== "string" || !SESSION_ID.test(x) || agents.some((a) => a.session === x)) return null;
-      const a = agent(x);
-      agents.push(a);
-      return a;
-    };
-    const list: unknown[] = Array.isArray(meta.tabs?.[n]) && meta.tabs[n].includes(s) ? meta.tabs[n] : [s];
-    const its = list.map(open).filter((a) => a !== null);
-    let on = its.find((a) => a.session === s);
-    if (!on) { on = agent(null); agents.push(on); its.push(on); }
-    panes.push({ id: ++paneSeq, tabs: its, agent: on });
-    void on.estimate();
-  });
+  // The tabs as they were left (`layout`). Before, cockpit kept panes with tabs of their own
+  // (`sessions`: what each pane showed, `tabs`: each pane's tabs): those panes make the first tab,
+  // their other conversations a tab each.
+  const take = (x: unknown) => {
+    if (typeof x !== "string" || !SESSION_ID.test(x) || agents.some((a) => a.session === x)) return null;
+    const a = agent(x);
+    agents.push(a);
+    return a;
+  };
+  const fresh = () => { const a = agent(null); agents.push(a); return a; };
+  const saved: unknown[][] = Array.isArray(meta.layout?.tabs) ? meta.layout.tabs.filter(Array.isArray) : (() => {
+    const shownOld: unknown[] = Array.isArray(meta.sessions) && meta.sessions.length ? meta.sessions : [meta.session];
+    const rest = shownOld.flatMap((s, n) => (Array.isArray(meta.tabs?.[n]) ? meta.tabs[n].filter((x: unknown) => x !== s) : []));
+    return [shownOld, ...rest.map((x: unknown) => [x])];
+  })();
+  for (const list of saved) {
+    const ps = list.slice(0, MAX_PANES).map((x) => ({ id: ++paneSeq, agent: take(x) ?? fresh() }))
+      .filter((p, i, all) => !p.agent.blank || all.length === 1 || i === 0);
+    if (ps.length && !(ps.length === 1 && ps[0].agent.blank && tabList.length)) tabList.push({ id: ++tabSeq, panes: ps });
+  }
+  if (!tabList.length) tabList.push({ id: ++tabSeq, panes: [{ id: ++paneSeq, agent: fresh() }] });
+  on = tabList[Math.min(Math.max(0, Number(meta.layout?.on) || 0), tabList.length - 1)];
+  for (const p of allPanes()) void p.agent.estimate();
+  for (const a of [...agents]) if (!tabOf(a)) agents.splice(agents.indexOf(a), 1);
   void copies.sweep(new Set(agents.flatMap((a) => a.session ?? []))).catch((e) => console.error("copies: " + e));
-  const panesChanged = () => { saveMeta(); emit({ type: "panes", ids: panes.map((p) => p.id) }); agentsChanged(); };
+  function panesChanged() { saveMeta(); emit({ type: "panes", ids: on.panes.map((p) => p.id) }); agentsChanged(); }
 
   return {
-    snapshot: () => ({ panes: panes.map(snap), agents: info(), tabs: tabs() }),
+    snapshot: () => ({ panes: allPanes().map(snap), ids: on.panes.map((p) => p.id), agents: info(), tabs: tabs(), on: on.id }),
     subscribe(l: (e: Event) => void) { listeners.add(l); return () => { listeners.delete(l); }; },
     // A message to the open conversation, with images pasted into it (sent to Claude as image
     // blocks before the text; the chat keeps only small previews of them).
@@ -592,9 +622,9 @@ export function createChat(root: string, project: string, terms: Terminals, inde
     async setModel(m: string) {
       if (!MODELS.includes(m)) return;
       model = m;
-      await Promise.all(panes.map((p) => p.agent.setModel(m)));
+      await Promise.all(allPanes().map((p) => p.agent.setModel(m)));
       saveMeta();
-      for (const p of panes) { const { busy, background, context, session, copy } = p.agent.snapshot(); emit({ type: "state", pane: p.id, busy, background, model, context, session, copy }); }
+      for (const p of allPanes()) { const { busy, background, context, session, copy } = p.agent.snapshot(); emit({ type: "state", pane: p.id, busy, background, model, context, session, copy }); }
     },
     usage: plan.usage,
     // The project's Claude Code sessions, newest first: cockpit's and ones run elsewhere. Each is
@@ -622,11 +652,11 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       });
     },
     // Delete a past conversation: Claude Code's transcript and cockpit's copy. Not one open in a
-    // tab, nor one whose agent is working.
+    // pane, nor one whose agent is working.
     async remove(id: string) {
       const f = fileOf(id); // checks the id
       const a = agents.find((x) => x.session === id);
-      if (a && tabOf(a)) throw new Error("that conversation is open: close its tab first");
+      if (a && tabOf(a)) throw new Error("that conversation is open: close it first");
       if (a?.working) throw new Error("its agent is working: stop it first");
       if (a) putAway(a);
       for (const c of copies.list()) if (c.session === id) await copies.remove(c);
@@ -636,8 +666,9 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       delete numbers.of[id]; // its number stays used (numbers.last)
       writeFileSync(numbersFile, JSON.stringify(numbers));
     },
-    // Open a conversation: the tab it has (in whichever pane), else a new one in this pane, with its
-    // agent if one is running, else its record (the next message resumes it). Returns where.
+    // Open a conversation: the tab that has it, else in this pane if that one is a new conversation
+    // left empty, else in a new tab; with its agent if one is running, else its record (the next
+    // message resumes it). Returns the pane showing it.
     async open(pane: unknown, id: string) {
       fileOf(id); // checks the id
       const held = () => agents.find((x) => x.session === id);
@@ -646,33 +677,28 @@ export function createChat(root: string, project: string, terms: Terminals, inde
         const from = existsSync(fileOf(id)) ? [] : itemsFromTranscript(root, await getSessionMessages(id, inCopies.has(id) ? {} : { dir: root }));
         a = held() ?? agent(id, from); // opened by another click meanwhile
       }
-      const p = tabOf(a) ?? paneOf(pane);
-      if (p.agent !== a) show(p, a);
-      return { pane: p.id };
+      const t = tabOf(a);
+      if (t) { activate(t); return { pane: t.panes.find((p) => p.agent === a)!.id }; }
+      const p = paneOf(pane);
+      if (p.agent.blank && !p.agent.working) { show(p, a); activate(tabOfPane(p)); return { pane: p.id }; }
+      return { pane: newTab(a).id };
     },
-    // A fresh conversation in a new tab. The one left keeps working.
-    reset(pane: unknown) { const p = paneOf(pane); if (!p.agent.blank) show(p, agent(null)); },
-    // Show another of a pane's tabs.
-    pick(pane: unknown, key: unknown) {
-      const p = paneOf(pane), a = p.tabs.find((x) => x.key === Number(key));
-      if (a && a !== p.agent) show(p, a);
-    },
-    // Close a tab: its conversation stays in the history, and keeps working if it is. The last one
-    // closes its pane too, or leaves a new conversation in the only pane.
-    closeTab(pane: unknown, key: unknown) {
-      const p = paneOf(pane), a = p.tabs.find((x) => x.key === Number(key));
-      if (!a) return;
-      if (p.tabs.length === 1) {
-        if (panes.length > 1) return this.closePane(p.id);
-        if (a.blank) return;
-        p.tabs.push(agent(null));
-      }
-      const i = p.tabs.indexOf(a);
-      p.tabs.splice(i, 1);
-      if (p.agent === a) { p.agent = p.tabs[Math.min(i, p.tabs.length - 1)]; show(p, p.agent); }
-      putAway(a);
-      saveMeta();
-      agentsChanged();
+    // A fresh conversation in a new tab (not a second one while the shown tab is just that). The
+    // ones left keep working.
+    reset() { if (!blankTab(on)) newTab(agent(null)); return { pane: on.panes[0].id }; },
+    // Show another tab.
+    pick(id: unknown) { const t = tabList.find((x) => x.id === Number(id)); if (t) activate(t); },
+    // Close a tab and its panes: their conversations stay in the history, and keep working if they
+    // are. The last one leaves a new conversation.
+    closeTab(id: unknown) {
+      const t = tabList.find((x) => x.id === Number(id));
+      if (!t || (tabList.length === 1 && blankTab(t))) return;
+      if (tabList.length === 1) newTab(agent(null));
+      const i = tabList.indexOf(t);
+      if (on === t) activate(tabList[i + 1] ?? tabList[i - 1]);
+      tabList.splice(tabList.indexOf(t), 1);
+      for (const p of t.panes) putAway(p.agent);
+      panesChanged();
     },
     // A conversation's copy of the project: what to do with its changes, and one file's.
     async copy(pane: unknown, what: unknown) {
@@ -687,22 +713,25 @@ export function createChat(root: string, project: string, terms: Terminals, inde
       const c = copies.list().find((x) => x.id === id);
       return c ? { path, patch: await copies.diff(c, path), note: "no changes" } : { path, patch: "", note: "That copy is gone: its changes were brought in, or discarded." };
     },
-    // Split: a new pane below the others, on a fresh conversation.
-    split() {
-      if (panes.length >= MAX_PANES) throw new Error(`at most ${MAX_PANES} chats side by side`);
-      const a = agent(null), p: Pane = { id: ++paneSeq, tabs: [a], agent: a };
-      panes.push(p); agents.push(p.agent);
+    // Split: a new pane under this one, in its tab, on a fresh conversation.
+    split(pane: unknown) {
+      const at = paneOf(pane), t = tabOfPane(at);
+      if (t.panes.length >= MAX_PANES) throw new Error(`at most ${MAX_PANES} chats side by side`);
+      const a = agent(null), p: Pane = { id: ++paneSeq, agent: a };
+      t.panes.splice(t.panes.indexOf(at) + 1, 0, p); agents.push(a);
       emit({ type: "pane", ...snap(p) });
-      panesChanged();
+      if (t !== on) activate(t); else panesChanged();
       return { pane: p.id };
     },
-    // Close a pane (not the last one) and its tabs: the conversations stay in the history, and keep
-    // working if they are.
+    // Close a pane: its conversation stays in the history, and keeps working if it is. A tab's last
+    // pane closes the tab.
     closePane(id: unknown) {
-      const i = panes.findIndex((p) => p.id === Number(id));
-      if (i < 0 || panes.length < 2) return;
-      const [p] = panes.splice(i, 1);
-      for (const a of p.tabs) putAway(a);
+      const p = allPanes().find((x) => x.id === Number(id));
+      if (!p) return;
+      const t = tabOfPane(p);
+      if (t.panes.length === 1) return this.closeTab(t.id);
+      t.panes.splice(t.panes.indexOf(p), 1);
+      putAway(p.agent);
       panesChanged();
     },
     // The server is stopping: every agent's process goes with it.

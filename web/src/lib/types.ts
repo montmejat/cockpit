@@ -110,9 +110,10 @@ export interface Commit { hash: string; parents: string[]; sha: string; subject:
 export interface ChatItem { id: string; kind: string; at: string; [k: string]: any }
 export interface ChatSession { id: string; n: number; title: string; preview: string; at: number; branch: string | null; here: boolean; busy?: boolean; asking?: boolean; copy?: boolean }
 // The agents cockpit holds (src/chat.ts, AgentInfo): the open conversation's and any still working elsewhere.
-// An agent the server holds (src/chat.ts). pane: the chat pane showing it, if one does; tab: the pane it has a tab in; unread: it finished unseen.
+// An agent the server holds (src/chat.ts). pane: the pane showing it, if the shown tab has it; tab: the tab it is in; unread: it finished unseen.
 export interface ChatAgent { key: number; session: string | null; busy: boolean; asking: boolean; unread: boolean; copy: boolean; preview: string; pane: number | null; tab: number | null }
 // A conversation's own copy of the project (src/copies.ts), and what it holds.
 export type ChatCopy = { id: string; status: "open" | "discarded"; files: { path: string; st: string; added: number; removed: number }[]; clash: string[]; doing: string } | null;
-export type ChatTabs = { pane: number; keys: number[]; on: number }[];
+// The chat's tabs, in order: each one's panes, top to bottom, and the conversation (agent's key) each shows.
+export type ChatTabs = { id: number; panes: { pane: number; key: number }[] }[];
 export interface Usage { plan?: string | null; windows: { name: string; pct: number; resets: string | null }[]; error?: string }

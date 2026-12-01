@@ -6,7 +6,9 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { connectLive } from "./lib/state.svelte";
 import { applyAccent } from "./lib/desktop";
+import { auditCrisp } from "./lib/crisp";
 
 applyAccent();
 connectLive();
 mount(App, { target: document.getElementById("app")! });
+if (import.meta.env.DEV) auditCrisp();

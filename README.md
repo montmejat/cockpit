@@ -163,8 +163,8 @@ images into a message.
   for you (!), or finished while you looked elsewhere (a dot). + starts another. Closing a tab keeps
   the conversation, and its agent working if it is. The clock opens the history: every session of
   the project, including ones started in a terminal, to search and reopen; hover one to delete it.
-  Split stacks a second set of tabs below; drag the handle between them to resize (double-click:
-  the same height).
+  A pane's split puts another conversation under it, in the same tab (as in a terminal like
+  Ghostty); drag the handle between them to resize (double-click: the same height).
 - **Several agents at once**: one that starts a turn while another works in your files gets its own
   copy of the project (a git worktree in cockpit's state folder, with your uncommitted work and what
   git ignores), so they don't write over each other. Its tab has a branch mark, and its changes wait

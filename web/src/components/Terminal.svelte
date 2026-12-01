@@ -13,6 +13,7 @@
   import { api, wsUrl } from "../lib/code";
   import { attachToChat, initialTerminals, S, store, type ChatAttached } from "../lib/state.svelte";
   import type { TermMeta } from "../lib/types";
+  import { px } from "../lib/crisp";
   import IconButton from "./ui/IconButton.svelte";
   import Tab from "./ui/Tab.svelte";
 
@@ -263,7 +264,7 @@
   function split(e: PointerEvent) {
     e.preventDefault();
     const y0 = e.clientY, h0 = h, max = () => (tbody.closest("#center") as HTMLElement).clientHeight - 120;
-    const move = (ev: PointerEvent) => (h = Math.max(100, Math.min(max(), h0 + y0 - ev.clientY)));
+    const move = (ev: PointerEvent) => (h = Math.max(100, Math.min(max(), px(h0 + y0 - ev.clientY))));
     const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); store.set("cockpit-term-h", String(h)); };
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   }
