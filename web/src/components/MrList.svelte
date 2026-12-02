@@ -137,7 +137,7 @@
         style:transform={drag && offset(i) ? `translateY(${offset(i)}px)` : null}
         onpointerdown={(e) => down(e, r)} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={(e) => keys(e, r, i)}
         ondblclick={() => onpick(m)} onclick={() => compact && onpick(m)} title={tip(m, r)} style:--depth={Math.min(r.depth, 4)}>
-        {#if !compact}<span class="mrgrip" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" /></svg></span>{/if}
+        {#if !compact}<span class="mrgrip" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M4 2h2v2H4zM7 2h2v2H7zM4 5h2v2H4zM7 5h2v2H7zM4 8h2v2H4zM7 8h2v2H7z" /></svg></span>{/if}
         <span class="mrmain">
           {#if r.depth}<span class="mrel" aria-hidden="true"></span>{/if}
           <span class="mrref">{m.ref}</span><span class="mrtitle">{bare(m.title)}</span>
@@ -165,5 +165,5 @@
   </div>
   <!-- compact: all of them in a tab, as the list's quiet last line -->
   {#if compact && onall && list.length}<button class="mrall" onclick={onall} title="All of them in a tab, with your order and where each stands">
-    <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3" /></svg>Open all in a tab</button>{/if}
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M7.5 1.5h3v3M10.5 1.5 6 6M9.5 7.5v2a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h2" /></svg>Open all in a tab</button>{/if}
 </div>

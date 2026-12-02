@@ -166,7 +166,7 @@
         tip={(id) => ds.find((x) => x.id === id)?.question + (elsewhere.has(id) ? " (has a box at this line)" : "")} />
     {:else}<span class="mtitle" title={d?.question}>{nameOf(d)}</span>{/if}
     <span class="grow"></span>
-    <IconButton label={folded ? "Unfold" : "Fold"} onclick={fold}><path d={folded ? "M4 10l4-4 4 4" : "M4 6l4 4 4-4"} /></IconButton>
+    <IconButton label={folded ? "Unfold" : "Fold"} onclick={fold}><path d={folded ? "M4.5 10.5l4-4 4 4" : "M4.5 6.5l4 4 4-4"} /></IconButton>
   </div>
   <div class="mcy" bind:this={mcy}></div>
   <div class="mfoot">{foot}</div>

@@ -29,9 +29,9 @@
   const gr = $derived(M.guardrails);
   const wrong = $derived(M.problems.length + (gr.on ? gr.checks.filter((c) => gr.results[c.id] && !gr.results[c.id].ok).length : 0));
   const tabs: { id: Side; word: string; label: string; icon: string }[] = [
-    { id: "files", word: "Files", label: "Files", icon: "M4 2.5h5l3 3v8h-8zM9 2.5v3h3" },
-    { id: "git", word: "Git", label: "Git: changes and history", icon: "M5 3v10M5 9c0-2 6-1 6-4.5M5 3.2a1.2 1.2 0 1 0 0 .1M11 4.3a1.2 1.2 0 1 0 0 .1M5 12.8a1.2 1.2 0 1 0 0 .1" },
-    { id: "project", word: "Project", label: "Project: features, tests, guardrails", icon: "M8 2.5l5.5 3-5.5 3-5.5-3zM2.5 8.5l5.5 3 5.5-3M2.5 11.5l5.5 3 5.5-3" },
+    { id: "files", word: "Files", label: "Files", icon: "M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3" },
+    { id: "git", word: "Git", label: "Git: changes and history", icon: "M4.5 5.5v5M11.5 6.5c0 2.5-7 1.5-7 4M6.5 3.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M6.5 12.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0M13.5 4.5a2 2 0 1 1-4 0 2 2 0 1 1 4 0" },
+    { id: "project", word: "Project", label: "Project: features, tests, guardrails", icon: "M8.5 2.5l6 3-6 3-6-3zM2.5 8.5l6 3 6-3M2.5 11.5l6 3 6-3" },
   ];
   // In a workspace, one project's git at a time, picked from its name (remembered).
   let gitProj = $state(store.get("cockpit-git-project", ""));
@@ -47,7 +47,7 @@
       <!-- clicking the files tab while on it folds every folder -->
       <Tab fill class={x.id === "project" ? "stab bad" : "stab"} on={ui.side === x.id} title={x.label === x.word ? undefined : x.label}
         onselect={() => { if (x.id === "files" && ui.side === "files") foldAll(); else ui.side = x.id; }}>
-        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d={x.icon} /></svg>{x.word}
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={x.icon} /></svg>{x.word}
         {#if badge(x.id)}<span class="sbadge">{badge(x.id)}</span>{/if}
       </Tab>
     {/each}
@@ -57,7 +57,7 @@
          shown while the pointer is over the sidebar; the scrollbar starts below it -->
     <div class="ftop"><span class="ftname" title={S.workspace ? "Workspace " + S.workspace.name : S.project}>{S.workspace?.name ?? S.project}</span>
       <button type="button" class="ftfold" class:done={!anyOpen} class:folding title={anyOpen ? "Fold every folder" : "Every folder is folded"} aria-label="Fold every folder" onclick={foldAll} onanimationend={() => (folding = false)}>
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.5 6.5 8 3l3.5 3.5M4.5 13 8 9.5l3.5 3.5" /></svg></button></div>
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 5.5l3-3 3 3M3.5 10.5l3-3 3 3" /></svg></button></div>
   {/if}
   {#if ui.side === "git" && many}
     <!-- in a workspace, the project the git panel shows: a header over it, outside it (like the

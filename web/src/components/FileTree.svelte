@@ -57,7 +57,7 @@
   {#each d.dirs as sub (sub.path)}
     {@const open = isOpen(sub)}
     <button class="trow folder" class:changed={dirty.has(sub.path)} style={rowStyle(depth)} onclick={() => setFolder(sub.path, !open)} title={sub.path}>
-      <span class="tlead"><svg class="chev" class:open viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="tlead"><svg class="chev" class:open viewBox="0 0 16 16"><path d="M6.5 4.5 10 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span class="tname">{sub.name}</span>
     </button>
     {#if open}{@render dir(sub, depth + 1)}{/if}
@@ -83,7 +83,7 @@
     {#each trees as { p, tree } (p.name)}
       {@const open = folders[rootKey(p.prefix)] ?? true}
       <button class="trow folder troot" class:changed={p.L.status.length > 0} onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path}>
-        <span class="tlead"><svg class="chev" class:open viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="tlead"><svg class="chev" class:open viewBox="0 0 16 16"><path d="M6.5 4.5 10 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
         <span class="tname">{p.name}</span>
       </button>
       {#if open}{@render dir(tree, 1)}{/if}

@@ -17,7 +17,7 @@
   {@render children()}
   {#if onclose}
     <button type="button" class="segx" title={closeLabel} aria-label={closeLabel} onclick={(e) => { e.stopPropagation(); onclose(); }}>
-      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5" /></svg>
     </button>
   {/if}
 </div>

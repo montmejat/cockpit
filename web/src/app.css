@@ -4,14 +4,14 @@
 --bar-h:37px;--ctl:26px;--ctl-s:22px;--ctl-xs:18px;--r-xs:3px;--r-s:4px;--r-m:6px;--r-l:8px;--r-pill:999px;
 --shadow-raise:0 1px 2px rgb(0 0 0 / .16);--shadow-pop:0 6px 24px rgb(0 0 0 / .17);--shadow-modal:0 12px 40px rgb(0 0 0 / .24);
 --on-accent:#fff;--shade:#000;
---ui:system-ui,"Adwaita Sans",Cantarell,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--bg:#fafafb;--fg:#2e2e32;--muted:#6e6e73;--line:#e2e2e6;--card:#ffffff;--well:#ffffff;--well-line:var(--line);--accent:#1c71d8;
+--ui:system-ui,"Adwaita Sans",Cantarell,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--bg:#fafafb;--fg:#2e2e32;--muted:#6e6e73;--icon:#56565b;--line:#e2e2e6;--card:#ffffff;--well:#ffffff;--well-line:var(--line);--accent:#1c71d8;
 --ok:#1f9e7a;--warn:#c98a0b;--bad:#d1453b;--hot:#ef6a2d;--add-bg:#e6f6ec;--del-bg:#fdecea;--add:#1a7f45;--del:#b8332a;
 --k:#a626a4;--s:#2a8a3e;--n:#b76b01;--c:#8a929a;--t:#2b6cb0;--f:#3a57c9;--sel:#dce8f9;--edge:#d8d8dc;--rev:#8250df;
 --guide:color-mix(in oklab,var(--fg) 13%,transparent);--fi-blue:#3b82c4;--fi-yellow:#b08800;--fi-orange:#d9682b;--fi-green:#3f9a3a;--fi-purple:#8a5cc9;--fi-red:#cc3e44;--fi-teal:#1f9a9a}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#2e2e32;--side:#2e2e32;--bg:#222226;--fg:#eeeef0;--muted:#9a9a9f;--line:#3a3a3f;--card:#1d1d20;--well:rgb(255 255 255 / .055);--well-line:rgb(255 255 255 / .07);--accent:#78aeed;
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#2e2e32;--side:#2e2e32;--bg:#222226;--fg:#eeeef0;--muted:#9a9a9f;--icon:#b4b4b9;--line:#3a3a3f;--card:#1d1d20;--well:rgb(255 255 255 / .055);--well-line:rgb(255 255 255 / .07);--accent:#78aeed;
 --ok:#3ec79c;--warn:#f0b43c;--bad:#f06a5f;--hot:#ff7a3d;--add-bg:#14301f;--del-bg:#3a1a19;--add:#6fd49a;--del:#ff8a80;
 --k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:#3c3c41;--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}}
-:root[data-theme="dark"]{--head:#2e2e32;--side:#2e2e32;--bg:#222226;--fg:#eeeef0;--muted:#9a9a9f;--line:#3a3a3f;--card:#1d1d20;--well:rgb(255 255 255 / .055);--well-line:rgb(255 255 255 / .07);--accent:#78aeed;
+:root[data-theme="dark"]{--head:#2e2e32;--side:#2e2e32;--bg:#222226;--fg:#eeeef0;--muted:#9a9a9f;--icon:#b4b4b9;--line:#3a3a3f;--card:#1d1d20;--well:rgb(255 255 255 / .055);--well-line:rgb(255 255 255 / .07);--accent:#78aeed;
 --ok:#3ec79c;--warn:#f0b43c;--bad:#f06a5f;--hot:#ff7a3d;--add-bg:#14301f;--del-bg:#3a1a19;--add:#6fd49a;--del:#ff8a80;
 --k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:#3c3c41;--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}
 *{box-sizing:border-box}
@@ -110,7 +110,7 @@ body:has(.sgrip.dragging){cursor:col-resize;user-select:none}
 .gswt{display:flex;align-items:flex-start;gap:6px}.gswt span{flex:1;min-width:0;padding-top:1px}
 button.gswx{display:grid;place-items:center;flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted)}
 button.gswx:hover{color:var(--fg);background:var(--btn-hover)}
-button.gswx svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+button.gswx svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round}
 button.gitfile.gswf{display:flex;align-items:baseline;gap:6px;padding:1px 0;margin-top:2px;border-radius:var(--r-s)}
 .gswf .gname{flex:none}.gswf .gdir{color:var(--muted);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;min-width:0}
 button.gitfile.gswf:hover{background:none}button.gitfile.gswf:hover .gname{text-decoration:underline}
@@ -301,7 +301,7 @@ body.desktop header.wleft{padding-left:6px}
 button.ccopyb{flex:none;height:var(--ctl);padding:0 8px;border:0;background:none;color:var(--muted);font-size:var(--fs-s)}button.ccopyb:hover{color:var(--fg);background:var(--btn)}
 .ccopyh .commitbtn{flex:none;padding:0 12px;white-space:nowrap}
 .ccopyl{max-height:180px;overflow-y:auto;padding:0 2px 5px}.ccopye{padding:0 8px 6px;font-size:var(--fs-s)}.cclash{flex:none;font-size:var(--fs-xs)}
-.ccopyi{flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.cmark{display:inline-flex;flex:none}
+.ccopyi{flex:none;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}.cmark{display:inline-flex;flex:none}
 .chat.compact .ccopy{margin-bottom:4px}.chat.compact .ccopyl{max-height:74px}
 .csplit{flex:none;height:1px;background:var(--line);position:relative;cursor:row-resize}
 .csplit::before{content:"";position:absolute;inset:-5px 0;z-index:5}
@@ -325,7 +325,7 @@ button.ccopyb{flex:none;height:var(--ctl);padding:0 8px;border:0;background:none
 .cinput .cchip.cview{background:none;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--fg) 12%,transparent)}
 .cinput .cchip.bad{color:var(--bad)}
 .cinput button.cchip.cadd{padding:0 7px;font-weight:inherit;background:none;opacity:.7;cursor:pointer}.cinput button.cchip.cadd:hover{opacity:1;background:color-mix(in oklab,var(--fg) 7%,transparent)}
-.cinput .cchip button svg{display:block;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.cinput .cchip button svg{display:block;stroke:currentColor;stroke-width:1;stroke-linecap:round}
 .cinput .cchip button{flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border-radius:var(--r-s);display:grid;place-items:center;opacity:.6}.cinput .cchip button:hover{opacity:1;background:color-mix(in oklab,var(--fg) 12%,transparent)}
 .cchip{position:relative;display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 8px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);font:var(--fs-s)/1.5 "JetBrains Mono",ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cchip.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
@@ -368,7 +368,7 @@ button.ccopyb{flex:none;height:var(--ctl);padding:0 8px;border:0;background:none
 button.csend{display:grid;place-items:center;flex:none;width:var(--ctl);height:var(--ctl);padding:0;border:0;border-radius:50%;background:var(--accent);color:var(--on-accent)}
 button.csend:hover{background:color-mix(in oklab,var(--accent) 88%,var(--shade))}
 button.csend:disabled{background:var(--btn);color:var(--muted);cursor:default}
-button.csend svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+button.csend svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button.csend.stop{background:var(--fg);color:var(--bg)}button.csend.stop svg{fill:currentColor;stroke:none}
 /* a ring with a fading tail, drawn by a gradient under a mask: smooth at any zoom, and an even
    box (no border) so it turns about its exact center instead of wobbling */
@@ -494,14 +494,14 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .cwork{display:inline-flex;align-items:center;gap:6px}
 .clist{position:absolute;z-index:30;top:calc(var(--bar-h) - 2px);left:8px;right:8px;max-height:60%;display:flex;flex-direction:column;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-pop)}
 .clist p{padding:4px 12px;margin:0}
-.clscroll{flex:0 1 auto;min-height:0;overflow:auto}
+.clscroll{flex:1;min-height:0;overflow:auto}
 /* the conversations: rounded rows, the whole row lights up; the open one is raised like a tab */
 .csrow{display:flex;align-items:center;gap:4px;padding-right:8px;border-radius:var(--r-m)}.csrow+.csrow{margin-top:1px}.csrow:hover{background:var(--btn)}
 button.csess{display:flex;flex-direction:column;flex:1;min-width:0;padding:5px 8px}button.csess:hover,button.csess:active{background:none}button.csess:focus-visible{border-radius:var(--r-m)}
 .csess .cwhen,.csess .cprev{font-size:var(--fs-s)}.cprev{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 button.cdel{display:none;place-items:center;flex:none;width:var(--ctl-s);height:var(--ctl-s);margin:0;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted)}
 .csrow:hover button.cdel{display:grid}button.cdel:hover{color:var(--bad);background:var(--btn)}
-button.cdel svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+button.cdel svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 .cst{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 button.csess .muted{font-size:var(--fs-s)}
 .ctool .chip{flex:none}
@@ -582,7 +582,7 @@ button.gitfile{padding:2px 12px}button.tpick{padding:3px 12px}
 /* the project name: a menu to open another folder (desktop app) */
 header .projbtn{display:flex;align-items:center;gap:6px;background:none;border:0;padding:3px 8px;margin:0 -8px;border-radius:var(--r-m);color:var(--fg)}
 header button.projbtn:hover,header button.projbtn.on{background:var(--btn-hover)}
-header .projbtn svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--muted)}
+header .projbtn svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;color:var(--icon)}
 header .projbtn .tico{color:var(--accent)}
 /* the window's menu: sections of two-line rows, an icon each, like a GNOME popover */
 header .projmenu{top:calc(100% + 2px);left:50%;transform:translateX(-50%);width:min(360px,calc(100vw - 24px));max-height:calc(100vh - 60px);overflow:auto;padding:6px;font-size:var(--fs-m);text-align:left}
@@ -592,7 +592,7 @@ header .projmenu{top:calc(100% + 2px);left:50%;transform:translateX(-50%);width:
 .projmenu .pmhint{margin-left:auto;font-weight:400;letter-spacing:0;text-transform:none;font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .projmenu button.pmrow{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;background:none;border:0;border-radius:var(--r-m);padding:5px 10px;text-align:left;font-weight:400;color:var(--fg)}
 .projmenu button.pmrow:hover{background:var(--btn-hover)}
-.projmenu .pmico{flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;color:var(--muted)}
+.projmenu .pmico{flex:none;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;color:var(--icon)}
 .projmenu .pmtext{display:flex;flex-direction:column;min-width:0;line-height:1.3}
 .projmenu .pmname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .projmenu .pmsub{font-size:var(--fs-s);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -618,7 +618,7 @@ header .projmenu{top:calc(100% + 2px);left:50%;transform:translateX(-50%);width:
 .chip-s.ahead{color:var(--accent);background:color-mix(in oklab,var(--accent) 14%,transparent)}
 .chip-s.behind{color:var(--warn);background:color-mix(in oklab,var(--warn) 14%,transparent)}
 button.gghost{margin-left:auto;background:none;color:var(--muted);font-size:var(--fs-s);padding:1px 7px;border:1px solid var(--line);border-radius:var(--r-m);white-space:nowrap}
-.gsplit{margin-left:auto;display:flex;flex:none}.gsplit button.gghost{margin-left:0}.gsplit button.gghost:first-child{border-radius:var(--r-m) 0 0 var(--r-m)}.gsplit button.gcaret{display:grid;place-items:center;border-radius:0 var(--r-m) var(--r-m) 0;border-left:0;padding:0 5px}.gcaret svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s}.gcaret.on svg{transform:rotate(180deg)}
+.gsplit{margin-left:auto;display:flex;flex:none}.gsplit button.gghost{margin-left:0}.gsplit button.gghost:first-child{border-radius:var(--r-m) 0 0 var(--r-m)}.gsplit button.gcaret{display:grid;place-items:center;border-radius:0 var(--r-m) var(--r-m) 0;border-left:0;padding:0 5px}.gcaret svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s}.gcaret.on svg{transform:rotate(180deg)}
 button.gghost:hover{color:var(--rev);border-color:color-mix(in oklab,var(--rev) 50%,var(--line));background:none}
 button.gicon{background:none;border:0;padding:0 4px;color:var(--muted);font-size:var(--fs-m);line-height:16px}button.gicon:hover{color:var(--fg);background:none}
 .gmuted{color:var(--muted);font-size:var(--fs-s);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -636,14 +636,14 @@ button.gicon{background:none;border:0;padding:0 4px;color:var(--muted);font-size
 /* private .cockpit/, all well: a muted line at the foot of the branch card */
 /* .cockpit/ private, on the branch line: a lock, a small sync arrow on it; a click syncs */
 button.gpicon{position:relative;display:grid;place-items:center;flex:none;width:var(--ctl-s);height:var(--ctl-s);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--ok)}
-button.gpicon svg{fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
-button.gpicon .gpsync{position:absolute;right:0;bottom:1px;background:var(--bg);border-radius:50%;color:var(--muted);stroke-width:1.6}
+button.gpicon svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+button.gpicon .gpsync{position:absolute;right:0;bottom:1px;background:var(--bg);border-radius:50%;color:var(--muted);stroke-width:1}
 button.gpicon:hover:not(:disabled){background:var(--btn)}button.gpicon:hover:not(:disabled) .gpsync{color:var(--fg)}
 button.gpicon:disabled{opacity:1;cursor:default}button.gpicon.busy .gpsync{color:var(--accent);animation:spin .9s linear infinite}
 /* review */
 .gpriv{padding:7px 10px}
 .gprow{display:flex;align-items:center;gap:9px;min-width:0}
-.gplock{flex:none;width:16px;height:16px;color:var(--muted)}.gpriv.on .gplock{color:var(--ok)}
+.gplock{flex:none;width:16px;height:16px;color:var(--icon)}.gpriv.on .gplock{color:var(--ok)}
 .gptext{flex:1;min-width:0}
 .gptitle{font-size:var(--fs-m);font-weight:500;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gpsub{font-size:var(--fs-s);color:var(--muted);line-height:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -651,7 +651,7 @@ button.gpbtn{flex:none;font-size:var(--fs-s);padding:2px 10px;border-radius:var(
 button.gpbtn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 .gpnote{margin-top:6px;font-size:var(--fs-s);color:var(--muted)}.gperr{margin-top:6px;font-size:var(--fs-s);color:var(--bad);white-space:pre-wrap}
 .gcard.review{border-color:color-mix(in oklab,var(--rev) 40%,var(--line))}
-.review .rhead{display:flex;align-items:center;gap:6px}button.gx{display:grid;place-items:center;flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted)}button.gx:hover{color:var(--fg);background:var(--btn)}button.gx svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}.review .rhead b{color:var(--rev)}
+.review .rhead{display:flex;align-items:center;gap:6px}button.gx{display:grid;place-items:center;flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted)}button.gx:hover{color:var(--fg);background:var(--btn)}button.gx svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round}.review .rhead b{color:var(--rev)}
 .review .rtitle{margin-top:2px}
 .review .rbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .gcard.review h4{margin:10px 0 4px}
@@ -680,7 +680,7 @@ button.gpbtn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 .gsync{flex:none;color:var(--ok);font-size:var(--fs-s)}
 /* fetch on the branch line; ↓N pulls */
 button.gfetch{display:grid;place-items:center;flex:none;width:var(--ctl-s);height:var(--ctl-s);padding:0;border-radius:var(--r-s)}
-button.gfetch svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+button.gfetch svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 button.gfetch:hover:not(:disabled){background:var(--btn)}
 button.chip-s.gpull{border:0;cursor:pointer;font:inherit;font-size:var(--fs-xs)}button.chip-s.gpull:hover:not(:disabled){background:color-mix(in oklab,var(--warn) 26%,transparent)}
 .gremerr{display:flex;align-items:flex-start;gap:6px}.gremerr button{margin-left:auto;flex:none}
@@ -703,7 +703,7 @@ button.gall{font-size:var(--fs-s);padding:0 6px;color:var(--muted);background:no
 /* revert and stage/unstage: quiet drawn icons, a soft tint on hover (red for revert) */
 .gact.grev,.gact.gstage{border:0;background:none;color:var(--muted)}
 .gact.grev{margin-right:0}.gact.gstage{margin-right:6px}
-.gact.grev svg,.gact.gstage svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.gact.grev svg,.gact.gstage svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 .gact.gstage:hover:not(:disabled){color:var(--fg);background:var(--btn-hover)}
 .gact.grev:hover:not(:disabled){color:var(--bad);background:color-mix(in oklab,var(--bad) 14%,transparent)}
 /* history: graph, refs, subject (hash, date and all refs in the tooltip) */
@@ -755,9 +755,12 @@ header .gpill.warn{border-color:var(--warn);color:var(--warn)}
 .check summary b{white-space:nowrap}.check summary > span.muted{white-space:nowrap}
 
 /* shared pieces (components/ui/): build new UI from these */
-button.ibtn{display:grid;place-items:center;flex:none;width:var(--ctl);height:var(--ctl);padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--muted)}
+button.ibtn{display:grid;place-items:center;flex:none;width:var(--ctl);height:var(--ctl);padding:0;border:0;border-radius:var(--r-m);background:none;color:var(--icon)}
 button.ibtn:hover,button.ibtn.on{background:var(--btn-hover);color:var(--fg)}
-.ibtn svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+/* Icons: drawn on the grid of the size they're shown at (viewBox = width), 1px lines on half pixels,
+   an even size, so every straight line lands on whole pixels at 1x and stays sharp; --icon is a
+   shade darker than --muted so a 1px line weighs what a blurred thicker one did */
+.ibtn svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 /* tabs and segments (ui/Tab.svelte) in a .segs strip: quiet until hovered, the open one raised like a
    card. The strip pads its tabs so a scrolling strip doesn't clip the ring. The raised look is written
    once, here (.raised for anything else that is "the picked one"): .cockpit/checks/pieces.mjs keeps it so. */
@@ -767,14 +770,14 @@ button.ibtn:hover,button.ibtn.on{background:var(--btn-hover);color:var(--fg)}
 .seg:hover{color:var(--fg);background:var(--btn)}
 .seg:focus{outline:0}.seg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .raised,.seg.on{color:var(--fg);background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow-raise)}
-.seg svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.seg svg{flex:none;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 button.segx{display:grid;place-items:center;flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;transition:opacity .12s}
 .seg:hover .segx,.seg.on .segx,.seg:focus-visible .segx{opacity:1}button.segx:hover{color:var(--fg);background:var(--btn-hover)}
 .pop{position:absolute;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-pop);padding:4px}
 .menu{position:relative;display:inline-flex}
 button.mtrig{display:inline-flex;align-items:center;gap:3px;height:var(--ctl);border:0;background:none;padding:0 8px;border-radius:var(--r-m);font-size:var(--fs-s);color:var(--muted);text-transform:capitalize}
 button.mtrig:hover,button.mtrig.on{background:var(--btn-hover);color:var(--fg)}
-.mtrig .chev{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s}.mtrig.on .chev{transform:rotate(180deg)}
+.mtrig .chev{flex:none;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s}.mtrig.on .chev{transform:rotate(180deg)}
 .mlist .mnote{float:right;margin-left:14px;font-size:var(--fs-xs);color:var(--muted);font-variant-numeric:tabular-nums}
 .mlist{top:calc(100% + 4px);right:0;min-width:120px;display:flex;flex-direction:column}.mlist.up{top:auto;bottom:calc(100% + 4px)}
 .mlist button{border:0;background:none;text-align:left;padding:3px 10px;border-radius:var(--r-s);font-size:var(--fs-m);text-transform:capitalize}
@@ -803,7 +806,7 @@ button.lrow:hover{background:var(--btn)}
 #project .subhead h2{margin:0}
 .lrow .pval{margin-left:auto;color:var(--muted);font-size:var(--fs-s);display:flex;gap:8px}.lrow .pval.bad{color:var(--bad)}.lrow .pval.warn{color:var(--warn)}
 .pdot{display:inline-flex;align-items:center;gap:4px}.pchev{color:var(--muted)}
-.lrow .psync{flex:none;fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.lrow .psync.busy{stroke:var(--accent);animation:spin .9s linear infinite}
+.lrow .psync{flex:none;fill:none;stroke:var(--icon);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}.lrow .psync.busy{stroke:var(--accent);animation:spin .9s linear infinite}
 button.lrow:disabled{opacity:1;cursor:default}button.lrow:disabled:hover{background:none}
 /* the card over the map: the picked box, or the diagram */
 #ncard{top:8px;right:12px;z-index:8;width:min(340px,calc(100% - 24px));max-height:calc(100% - 64px);overflow:auto;padding:10px 14px 12px}
@@ -814,7 +817,7 @@ button.lrow:disabled{opacity:1;cursor:default}button.lrow:disabled:hover{backgro
 /* git history: a row with a branch to switch to shows a "checkout" button on hover, over its right end */
 .grow-wrap{position:relative}
 button.gco{position:absolute;right:4px;top:50%;transform:translateY(-50%);z-index:1;display:none;align-items:center;gap:4px;height:var(--ctl-xs);padding:0 7px;border:0;border-radius:var(--r-m);color:var(--fg);font-size:var(--fs-xs)}
-button.gco svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+button.gco svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 .grow-wrap:hover button.gco{display:flex}button.gco:hover{color:var(--accent);background:var(--btn-hover)}
 /* quiet like a row's stage button: no card of its own, so the hovered row's subject ends before it */
 button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-right:82px}
@@ -843,10 +846,10 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 #home .htext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 #home .hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #home .hpath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-s);font-weight:400;color:var(--muted)}
-#home .hgo{flex:none;fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#home .hgo{flex:none;fill:none;stroke:var(--icon);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 #home .hrow:hover .hgo{stroke:var(--fg)}
 #home button.hdel{position:absolute;top:50%;right:38px;transform:translateY(-50%);display:grid;place-items:center;width:var(--ctl-s);height:var(--ctl-s);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;transition:opacity .12s}
-#home button.hdel svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+#home button.hdel svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round}
 #home .hrow:hover button.hdel,#home button.hdel:focus-visible{opacity:1}
 #home button.hdel:hover{color:var(--bad);background:color-mix(in oklab,var(--bad) 12%,transparent)}
 #home .hrow:has(button.hdel) .htext{padding-right:28px}
@@ -885,9 +888,9 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 .gsplit button.gghost{border:0;padding:1px 4px;font-size:var(--fs-xs);color:var(--muted)}
 .gsplit button.gghost:hover{color:var(--rev);background:color-mix(in oklab,var(--rev) 10%,transparent)}
 .gsplit button.gcaret{padding:0 3px}
-.gproff{display:grid;place-items:center;flex:none;color:var(--muted);opacity:.6}.gproff svg{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+.gproff{display:grid;place-items:center;flex:none;color:var(--muted);opacity:.6}.gproff svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round}
 /* a release tag in history: a small mark, its name on hover, so the subject gets the room */
-.ref.tag{border:0;padding:0 2px;color:var(--muted)}.ref.tag svg{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;vertical-align:-1px}
+.ref.tag{border:0;padding:0 2px;color:var(--muted)}.ref.tag svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linejoin:round;stroke-linecap:round;vertical-align:-1px}
 .grow-row .ref.tag{max-width:none;flex:none;margin:0 0 0 6px}
 
 /* Over the file tree, outside its scroller: what it is of, and the fold button at its end (shown over
@@ -896,7 +899,7 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 .ftname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 button.ftfold{display:grid;place-items:center;width:var(--ctl-s);height:var(--ctl-s);padding:0;border:0;background:none;color:var(--muted);opacity:0;transition:opacity .12s}
 #side:hover button.ftfold,button.ftfold:focus-visible{opacity:1}#side:hover button.ftfold.done{opacity:.35}button.ftfold:hover{color:var(--fg);background:var(--btn-hover)}
-button.ftfold svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+button.ftfold svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 @keyframes foldup{40%{transform:scaleY(.55)}}
 @media (prefers-reduced-motion:reduce){button.ftfold.folding svg{animation:none}}
@@ -930,7 +933,7 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 .mrlist2.dragging{user-select:none;cursor:grabbing}.mrlist2.dragging .mrrow2{cursor:grabbing}.mrlist2.dragging .mrrow2:hover:not(.lifted){background:none}.mrlist2.dragging .mracts{opacity:0}
 .mrrow2.lifted{z-index:2;background:var(--card);box-shadow:var(--shadow-pop)}.mrrow2.still{transition:none}
 .mrgrip{display:grid;place-items:center;color:var(--muted);opacity:0}.mrs:not(.compact) .mrrow2{cursor:grab}.mrrow2:hover .mrgrip{opacity:.7}
-.mrgrip svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.mrgrip svg{fill:currentColor;stroke:none}
 .mrmain{display:flex;align-items:center;gap:6px;min-width:0;padding-left:calc(var(--depth) * 14px)}
 .mrel{flex:none;width:9px;height:9px;margin:-6px 1px 0 -2px;border-left:1.5px solid var(--edge);border-bottom:1.5px solid var(--edge);border-bottom-left-radius:var(--r-xs)}
 .mrref{flex:none;color:var(--muted);font-variant-numeric:tabular-nums;font-size:var(--fs-s)}
@@ -962,7 +965,7 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 .mrs.compact .mrmain{flex:1;padding-left:calc(var(--depth) * 12px)}
 .mrdot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--line)}.mrdot.ok{background:var(--ok)}.mrdot.bad{background:var(--bad)}.mrdot.warn{background:var(--warn)}
 button.mrall{display:flex;align-items:center;justify-content:center;gap:5px;width:calc(100% + 12px);margin:4px -6px 0;padding:5px 6px 3px;border:0;border-top:1px solid color-mix(in oklab,var(--rev) 14%,var(--line));border-radius:0;background:none;font-size:var(--fs-s);color:var(--muted)}
-button.mrall:hover{color:var(--rev);background:none}button.mrall svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+button.mrall:hover{color:var(--rev);background:none}button.mrall svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 /* the top bar's "dev": this cockpit runs from its checkout, not a release */
 .devtag{flex:none;margin-left:6px;padding:0 6px;border-radius:var(--r-pill);font-size:var(--fs-xs);font-weight:600;line-height:1.6;letter-spacing:.04em;color:var(--warn);background:color-mix(in oklab,var(--warn) 14%,transparent)}
 /* The review picker: a block under the branch line that the review button opens into. While it's

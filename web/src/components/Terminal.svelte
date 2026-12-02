@@ -338,9 +338,9 @@
     {/if}
     <span class="grow"></span>
     <IconButton label="Ask for a command  (Ctrl+K)" onclick={openAsk} on={asking}>
-      <path d="M8 2.5l1.2 3.3 3.3 1.2-3.3 1.2L8 11.5 6.8 8.2 3.5 7l3.3-1.2zM12.5 11v3M11 12.5h3" />
+      <path d="M7.5 2.5l1.2 3.3 3.3 1.2-3.3 1.2-1.2 3.3-1.2-3.3L3 7l3.3-1.2zM12.5 10.5v4M10.5 12.5h4" />
     </IconButton>
-    <IconButton label="New shell  (Ctrl+Shift+`)" onclick={newTerm}><path d="M8 3.5v9M3.5 8h9" /></IconButton>
+    <IconButton label="New shell  (Ctrl+Shift+`)" onclick={newTerm}><path d="M8.5 4v9M4 8.5h9" /></IconButton>
   </div>
   <div id="tbody" bind:this={tbody}></div>
   {#if hov}

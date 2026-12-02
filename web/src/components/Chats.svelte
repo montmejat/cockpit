@@ -173,7 +173,7 @@
       {/each}
     </div>
     <IconButton label="New tab: a new conversation" onclick={() => api.post("api/chat/new")}>
-      <path d="M8 3.5v9M3.5 8h9" />
+      <path d="M8.5 4v9M4 8.5h9" />
     </IconButton>
   </div>
   {#each shown as id, i (id)}

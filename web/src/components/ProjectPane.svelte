@@ -40,7 +40,7 @@
 <!-- a section's top: back to the list, and its name -->
 {#snippet head(title: string)}
   <div class="subhead">
-    <IconButton label="Back to the project" onclick={back}><path d="M9.5 3.5 5 8l4.5 4.5" /></IconButton>
+    <IconButton label="Back to the project" onclick={back}><path d="M9.5 4.5l-4 4 4 4" /></IconButton>
     <h2>{title}</h2>
   </div>
 {/snippet}

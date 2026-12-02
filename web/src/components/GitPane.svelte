@@ -261,10 +261,10 @@
     {#if act === "+" && !conflict}
       {@const untracked = L.status.find((x) => x.path === f.path)?.x === "?"}
       <button class="gact grev" disabled={gitBusy} title={untracked ? "Delete this new file (no undo)" : "Revert the changes (no undo)"} aria-label="Revert" onclick={() => discard(f.path)}>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5.5 4 3 6.5 5.5 9M3.5 6.5h6a3 3 0 0 1 0 6H7" /></svg></button>
+        <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M4.5 2.5l-3 3 3 3M1.5 5.5h7a3 3 0 0 1 0 6h-2" /></svg></button>
     {/if}
     <button class="gact gstage" disabled={gitBusy} title={(act === "+" ? "Stage" : "Unstage") + (moved ? " again" : "")} aria-label={act === "+" ? "Stage" : "Unstage"} onclick={() => { if (!conflict) hold(); act === "+" ? stage([f.path]) : unstage([f.path]); }}>
-      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d={act === "+" ? "M8 3.5v9M3.5 8h9" : "M3.5 8h9"} /></svg></button>
+      <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d={act === "+" ? "M7.5 3.5v8M3.5 7.5h8" : "M3.5 7.5h8"} /></svg></button>
   </div>
 {/snippet}
 
@@ -282,15 +282,15 @@
         {#if !g.ahead && !g.behind}<span class="gsync" title="in sync with {g.upstream}">✓</span>{/if}
       {:else}<span class="gup" title="this branch has no upstream">local</span>{/if}
       <!-- fetch: what the server has, so ↑/↓ and the history are up to date -->
-      <button class="gicon gfetch" class:busy={!!remoteBusy} disabled={!!remoteBusy} onclick={() => remote("fetch")} title={remoteBusy ? remoteBusy + "…" : "Fetch from the server (all remotes): updates ↑/↓ and the history, changes no files"} aria-label="Fetch">{#if remoteBusy}<span class="spin"></span>{:else}<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v2.5h-2.5" /></svg>{/if}</button>
+      <button class="gicon gfetch" class:busy={!!remoteBusy} disabled={!!remoteBusy} onclick={() => remote("fetch")} title={remoteBusy ? remoteBusy + "…" : "Fetch from the server (all remotes): updates ↑/↓ and the history, changes no files"} aria-label="Fetch">{#if remoteBusy}<span class="spin"></span>{:else}<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M10.5 6.5a4 4 0 1 1-1.17-2.83M10.5 1.5v3h-3" /></svg>{/if}</button>
       <span class="grow"></span>
       <!-- no PR info: a faint mark, the reason on hover -->
-      {#if !prMr && mrErr}<span class="gproff" title={mrNote + "\n" + mrErr}><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 3v10M11.5 7v6M4.5 3.2a1.3 1.3 0 1 0 0 .1M11.5 12.8a1.3 1.3 0 1 0 0 .1M11.5 7c0-2-1-3-3-3H7" /></svg></span>{/if}
+      {#if !prMr && mrErr}<span class="gproff" title={mrNote + "\n" + mrErr}><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5v7M8.5 8.5v-3c0-1.5-1-2-2-2h-1M4.5 2.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0M9.5 9.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0" /></svg></span>{/if}
       {#if !R}
         <!-- review: a small link, as quiet as the line's other marks -->
         <span class="gsplit" class:open={picking}>
           <button class="gghost" onclick={reviewHere} disabled={!!busy} title={mr?.state === "open" ? `Review ${mr.ref}: what it changes against ${mr.target}, on the map and in the files` : g.branch ? `Review ${g.branch}: its merge request if it has one, else against the default branch` : "Review a merge request"}>◆ review{mr?.state === "open" ? " " + mr.ref : ""}</button><button class="gghost gcaret" class:on={picking} onclick={openPicker} disabled={!!busy} title="Review another merge request" aria-label="Review another merge request">
-            <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+            <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M2.5 3.5 5 6l2.5-2.5" /></svg></button>
         </span>
       {/if}
     </div>
@@ -322,7 +322,7 @@
     {@const on = P.mode === "on" && !P.busy}
     <div class="gcard gpriv" class:on>
       <div class="gprow">
-        <svg class="gplock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d={on ? "M5.5 7V5a2.5 2.5 0 0 1 5 0v2" : "M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"} fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <svg class="gplock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7.5" width="9" height="6" rx="1.5" fill="none" stroke="currentColor"/><path d={on ? "M5.5 7.5v-2a2.5 2.5 0 0 1 5 0v2" : "M5.5 7.5v-2a2.5 2.5 0 0 1 4.9-.7"} fill="none" stroke="currentColor" stroke-linecap="round"/></svg>
         <div class="gptext">
           {#if P.busy}<div class="gptitle"><span class="spin"></span> {P.busy}</div>
           {:else if on}
@@ -446,7 +446,7 @@
       <div class="gswn" class:bad={!!swErr} role={swErr ? "alert" : "status"}>
         <div class="gswt"><span>{swErr || swNote}</span>
           <button class="gswx" title="Dismiss" aria-label="Dismiss" onclick={() => { swErr = ""; swNote = ""; swFiles = []; }}>
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button></div>
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5" /></svg></button></div>
         {#each swFiles as f (f)}<button class="gitfile gswf" onclick={() => openDiff(pre + f, false)} title="Changes in {f}"><span class="gname">{nameOf(f)}</span><span class="gdir">{dirOf(f)}</span></button>{/each}
       </div>
     {/if}
@@ -457,12 +457,12 @@
         {@const sw = switchable(r.c)}
         <div class="grow-wrap">
         {#if sw.length}<button class="gco" title={sw.length === 1 ? `Switch to ${sw[0]}` : `Switch to one of ${sw.join(", ")}`} aria-label="Switch branch" onclick={(e) => checkoutRow(e, r.c)}>
-          <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M5 3v10M5 9c0-2 6-1 6-4.5M5 3.2a1.2 1.2 0 1 0 0 .1M11 4.3a1.2 1.2 0 1 0 0 .1M5 12.8a1.2 1.2 0 1 0 0 .1" /></svg>checkout</button>{/if}
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5v5M3.5 7.5c0-2.5 5-1 5-3M4.5 2.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0M4.5 9.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0M9.5 3.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0" /></svg>checkout</button>{/if}
         <button class="grow-row" class:sel={selSha === r.c.sha} onpointerenter={() => soonCommit(r.c.sha)} onclick={() => commitOf(r.c.sha)} oncontextmenu={(e) => openMenu(e, r.c)} title={r.c.sha + "  " + r.c.subject + "\n" + r.c.author + " · " + new Date(r.c.date).toLocaleString() + (r.c.refs.length ? "\n" + r.c.refs.join(", ") : "")}>
           {@html graphSvg(r, widthOf(r))}
           <span class="msg">{#each rf.shown.filter((x) => !x.tag) as x}<span class="ref" class:head={x.head} class:remote={x.remote} class:synced={x.synced} title={x.synced ? `${x.name} (same as origin/${x.name})` : x.name}>{x.name}</span>{/each}{#if rf.more}<span class="ref more" title={r.c.refs.join(", ")}>+{rf.more}</span>{/if}{r.c.subject}</span>
           <!-- tags at the row's right end, so tagged and untagged subjects start at the same place -->
-          {#if rf.shown.some((x) => x.tag)}{@const tg = rf.shown.filter((x) => x.tag).map((x) => x.name)}<span class="ref tag" title={(tg.length > 1 ? "tags " : "tag ") + tg.join(", ")}><svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true"><path d="M2.5 2.5h5.2l5.8 5.8-5.2 5.2-5.8-5.8zM5.5 5.5h.01" /></svg></span>{/if}
+          {#if rf.shown.some((x) => x.tag)}{@const tg = rf.shown.filter((x) => x.tag).map((x) => x.name)}<span class="ref tag" title={(tg.length > 1 ? "tags " : "tag ") + tg.join(", ")}><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1.5 1.5H5l3.5 3.5L5 8.5 1.5 5zM3.5 3.5h.01" /></svg></span>{/if}
         </button>
         </div>
       {/each}

@@ -49,11 +49,11 @@
         <div class="hrow">
           <button class="hcard" onclick={() => open(p.name, p.L)}>
             <span class="htext"><span class="hname">{p.name}</span><span class="hpath">{tilde(p.path)}</span></span>
-            <svg class="hgo" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+            <svg class="hgo" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M5.5 3.5l4 4-4 4" /></svg>
           </button>
           {#if S.workspace && projects.length > 1}
             <button class="hdel" title="Remove {p.name} from the workspace (its folder stays)" aria-label="Remove {p.name}" disabled={busy} onclick={() => remove(p.name, p.here)}>
-              <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5" /></svg></button>
           {/if}
         </div>
       {/each}

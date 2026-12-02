@@ -77,7 +77,7 @@ export function parsePatch(patch: string): { path: string; rows: DiffRow[] }[] {
 }
 
 // A code block with a copy button in its corner (Chat handles the click).
-const COPY_ICON = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 11V3.5A1.5 1.5 0 0 1 4.5 2H11" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
+const COPY_ICON = `<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="4.5" y="4.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor"/><path d="M2.5 9.5v-6a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor"/></svg>`;
 const copyable = (pre: string) => `<div class=cblock>${pre}<button class=copy type=button title="Copy" aria-label="Copy">${COPY_ICON}</button></div>`;
 
 /** The text a copy button stands for, if the click landed on one. */
