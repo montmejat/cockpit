@@ -5,6 +5,7 @@ import { SvelteSet } from "svelte/reactivity";
 import { api } from "./code";
 import { confirmLoss } from "./confirm.svelte";
 import { merge } from "./listmerge";
+import { live } from "./live";
 import type { DiagramNode, Live, Review, Tab, TermMeta, Thread } from "./types";
 
 // The desktop app's window (desktop/src/main.rs, BRIDGE), absent in a browser tab.
@@ -46,9 +47,7 @@ export const S: Live = (() => {
 })();
 
 export function connectLive() {
-  const es = new EventSource("api/events");
-  es.onmessage = (m) => {
-    const e = JSON.parse(m.data);
+  live("api/events", (e) => {
     const parts = e.type === "full" ? e.state : e.patch;
     // The whole state comes on (re)connecting, usually the same as the page's (it just loaded
     // with it): unchanged parts are left alone, so nothing is redrawn or fetched again for them.
@@ -60,8 +59,8 @@ export function connectLive() {
       unit: l["tests.unit"] ? merge(S.tests.unit, l["tests.unit"], (u) => u.module + "\0" + u.file) : S.tests.unit,
       integration: l["tests.integration"] ? merge(S.tests.integration, l["tests.integration"], (t) => t.file) : S.tests.integration,
     };
-  };
-  // EventSource reconnects by itself; the server starts again with the whole state.
+  });
+  // it connects again by itself; the server starts again with the whole state (live.ts)
 }
 
 // ---- small helpers -------------------------------------------------------

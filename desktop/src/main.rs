@@ -592,7 +592,9 @@ fn build(app: &adw::Application) {
         }
     }
     // Right click → Inspect Element, with COCKPIT_DEVTOOLS=1.
+    // With it, the page's console goes to stdout too (its errors, from a launch in a terminal).
     settings.set_enable_developer_extras(std::env::var_os("COCKPIT_DEVTOOLS").is_some());
+    settings.set_enable_write_console_messages_to_stdout(std::env::var_os("COCKPIT_DEVTOOLS").is_some());
 
     let view = webkit6::WebView::builder().user_content_manager(&content).settings(&settings).build();
     view.set_hexpand(true);

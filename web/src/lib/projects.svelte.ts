@@ -9,6 +9,7 @@
 
 import { S, setMapSource } from "./state.svelte";
 import { merge } from "./listmerge";
+import { live } from "./live";
 import type { Live } from "./types";
 
 // A project's live state: its files and git, and its diagrams and code index for the map.
@@ -30,9 +31,7 @@ export class Project {
   // The live state of this project, as S is for the window's own: S itself for this one.
   get L(): Live { return this.here ? S : this.data; }
   private connect() {
-    const es = new EventSource(this.base + "api/events");
-    es.onmessage = (m) => {
-      const e = JSON.parse(m.data);
+    live(this.base + "api/events", (e) => {
       const d: Live = e.type === "full" ? { ...e.state, root: this.path } : { ...this.data, ...e.patch };
       // Big lists come as their changed entries (src/project-server.ts, listPatch).
       const l = e.lists ?? {};
@@ -40,7 +39,7 @@ export class Project {
       if (l["tests.unit"]) d.tests = { ...d.tests, unit: merge(this.data.tests.unit, l["tests.unit"], (u) => u.module + "\0" + u.file) };
       if (l["tests.integration"]) d.tests = { ...d.tests, integration: merge(this.data.tests.integration, l["tests.integration"], (t) => t.file) };
       this.data = d;
-    };
+    });
   }
 }
 

@@ -1,10 +1,11 @@
-// The server's HTTP plumbing: JSON answers, request bodies (bounded), server-sent events, the
+// The server's HTTP plumbing: JSON answers, request bodies (bounded), live streams (server-sent events, WebSockets), the
 // shape of a route, the token gate's answers and the built page's files. Shared by a project's
 // server (project-server.ts) and a workspace's host (workspace-host.ts).
 
 import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
+import type { WebSocket } from "ws";
 import { extname, join, resolve, sep } from "node:path";
 import type { createAuth } from "./auth.ts";
 import { COCKPIT } from "./turns.ts";
@@ -23,8 +24,21 @@ export const readBody = (req: IncomingMessage) => new Promise<any>((ok, fail) =>
   req.on("end", () => { try { const b = Buffer.concat(parts).toString("utf8"); ok(b ? JSON.parse(b) : {}); } catch (e) { fail(e); } });
   req.on("error", fail);
 });
+// A live stream: a first message, then each one `subscribe` hands over.
+export type Subscribe = (send: (e: unknown) => void) => () => void;
+// The same stream over a WebSocket, as the page takes them (web/src/lib/live.ts): a browser keeps
+// at most 6 HTTP connections to one server and WebKitGTK counts every open event stream among
+// them, so a workspace of 5 projects (an event stream each, and the chat's) left no connection for
+// anything else: every request hung. WebSockets aren't counted.
+export function wsEvents(ws: WebSocket, first: unknown, subscribe: Subscribe) {
+  const send = (e: unknown) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(e)); };
+  send(first);
+  const off = subscribe(send);
+  const ping = setInterval(() => { if (ws.readyState === ws.OPEN) ws.ping(); }, 20000);
+  ws.on("close", () => { off(); clearInterval(ping); });
+}
 // Server-sent events: a first message, then each one `subscribe` hands over.
-export function events(req: IncomingMessage, res: ServerResponse, first: unknown, subscribe: (send: (e: unknown) => void) => () => void) {
+export function events(req: IncomingMessage, res: ServerResponse, first: unknown, subscribe: Subscribe) {
   res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
   const send = (e: unknown) => res.write("data: " + JSON.stringify(e) + "\n\n");
   send(first);

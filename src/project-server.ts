@@ -28,7 +28,7 @@ import { createWorkspace, isWorkspace, listWorkspaces, loadWorkspace } from "./w
 import { createGit } from "./git.ts";
 import { createAuth } from "./auth.ts";
 import { listPatch, type ListPatch } from "./listpatch.ts";
-import { asset, events, gatedServer, json, post, q, WEB, type Handler } from "./http.ts";
+import { asset, events, gatedServer, json, post, q, WEB, wsEvents, type Handler, type Subscribe } from "./http.ts";
 import { search } from "./search.ts";
 import { createLsp } from "./lsp.ts";
 import { itemsIn, testsOf } from "./tests-of.ts";
@@ -329,9 +329,15 @@ function desktopLook() {
   return look;
 }
 
+// The live streams, as server-sent events or (what the page uses) WebSockets on the same path.
+const streams: Record<string, () => [unknown, Subscribe]> = {
+  "/api/events": () => [{ type: "full", state: current }, (send) => { pages.add(send); return () => pages.delete(send); }],
+  "/api/chat/events": () => [{ type: "init", ...chat.snapshot() }, chat.subscribe],
+};
+
 const routes: Record<string, Handler> = {
   "GET /": (_req, res) => res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page()),
-  "GET /api/events": (req, res) => events(req, res, { type: "full", state: current }, (send) => { pages.add(send); return () => pages.delete(send); }),
+  "GET /api/events": (req, res) => events(req, res, ...streams["/api/events"]()),
   "GET /api/state": (_req, res) => json(res, current),
   // The desktop app's recent projects (it writes them: desktop/src/main.rs), for "Open Folder".
   "GET /api/recent": (_req, res) => {
@@ -410,7 +416,7 @@ const routes: Record<string, Handler> = {
   "POST /api/review/threads": post(async () => { await review.refreshThreads(); await recompute(); return review.threads().error ? { error: review.threads().error } : {}; }),
 
   // the agent chat
-  "GET /api/chat/events": (req, res) => events(req, res, { type: "init", ...chat.snapshot() }, chat.subscribe),
+  "GET /api/chat/events": (req, res) => events(req, res, ...streams["/api/chat/events"]()),
   "GET /api/chat/sessions": async (_req, res) => json(res, await chat.sessions()),
   "GET /api/chat/usage": async (_req, res) => json(res, await chat.usage()),
   // `pane`: which chat pane (none: the top one).
@@ -457,6 +463,8 @@ const server = gatedServer(auth, async (req, res, url) => {
   if (asset(req, res, url)) return;
   res.writeHead(404).end();
 }, (req, sock, head, url) => {
+  const stream = streams[url.pathname];
+  if (stream) return wss.handleUpgrade(req, sock, head, (ws) => wsEvents(ws, ...stream()));
   if (!["/api/term/ws", "/api/lsp"].includes(url.pathname)) { sock.destroy(); return; }
   wss.handleUpgrade(req, sock, head, (ws) => url.pathname === "/api/lsp" ? lsp.attach(ws, url.searchParams.get("lang") ?? "") : terms.attach(ws, url.searchParams.get("id") ?? ""));
 });

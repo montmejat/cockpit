@@ -9,6 +9,7 @@
   import { onMount } from "svelte";
   import { api } from "../lib/code";
   import { chatFocus, S, store } from "../lib/state.svelte";
+  import { live } from "../lib/live";
   import type { ChatAgent, ChatSession, ChatTabs } from "../lib/types";
   import Chat from "./Chat.svelte";
   import IconButton from "./ui/IconButton.svelte";
@@ -139,9 +140,7 @@
   }
 
   onMount(() => {
-    const es = new EventSource("api/chat/events");
-    es.onmessage = (m) => {
-      const e: Ev = JSON.parse(m.data);
+    return live("api/chat/events", (e: Ev) => {
       if (e.type === "init") {
         for (const p of e.panes) { const s = { ...p, type: "pane" }; snaps.set(p.pane, s); subs.get(p.pane)?.(s); }
         agents = e.agents; tabs = e.tabs; on = e.on;
@@ -157,8 +156,7 @@
         if (e.type === "pane") snaps.set(e.pane, e);
         subs.get(e.pane)?.(e);
       }
-    };
-    return () => es.close();
+    });
   });
 </script>
 
