@@ -290,12 +290,14 @@
   };
   const level = (pct: number) => (pct >= 90 ? "bad" : pct >= 70 ? "warn" : "");
   const toolIcon: Record<string, string> = { running: "<span class='spin'></span>", ok: "<span class=ok>✓</span>", error: "<span class=bad>✗</span>" };
-  const fresh = $derived(!S.diagrams.length);
-  // In a workspace window: every project, each in its own .cockpit/, and how they fit together.
-  // The chat is the viewed project's (each project's server has its own).
-  const wsNames = $derived(S.workspace?.projects.map((p) => p.name) ?? []);
-  const describe = () => post("send", { text: wsNames.length > 1
-    ? `Describe the projects of this workspace (${wsNames.join(", ")}), each in its own .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as each one needs. Then write how they fit together in the workspace's SYSTEM.md. Don't change the code.`
+  // The projects still to describe: loaded, with code (a folder of configs has nothing for
+  // .cockpit/), and no diagram yet. In a workspace, each in its own .cockpit/, and how they fit
+  // together; the chat is the viewed project's (each project's server has its own).
+  const todo = $derived(projects.filter((p) => p.L.project && p.L.code && !p.L.diagrams.length).map((p) => p.name));
+  const fresh = $derived(todo.length > 0);
+  const inWs = $derived((S.workspace?.projects.length ?? 0) > 1);
+  const describe = () => post("send", { text: inWs
+    ? `Describe ${todo.length === 1 ? "the project " + todo[0] : "the projects " + todo.join(", ")} of this workspace, each in its own .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as each one needs. Then ${S.workspace?.system ? "add to" : "write"} how ${todo.length === 1 ? "it fits with the others" : "they fit together"} in the workspace's SYSTEM.md. Don't change the code.`
     : "Describe this project in .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as this project needs. Don't change the code." });
 </script>
 
@@ -384,8 +386,8 @@
       {/if}
     {:else}
       <div class="cempty">
-        {#if fresh}<p class="muted">{wsNames.length > 1 ? "These projects have" : "This project has"} no description yet.</p>
-          <button onclick={describe}>{wsNames.length > 1 ? `Describe the ${wsNames.length} projects` : "Describe this project"}</button>{/if}
+        {#if fresh}<p class="muted">{!inWs ? "This project has" : todo.length === 1 ? todo[0] + " has" : todo.join(", ") + " have"} no description yet.</p>
+          <button onclick={describe}>{!inWs ? "Describe this project" : todo.length === 1 ? "Describe " + todo[0] : `Describe the ${todo.length} projects`}</button>{/if}
       </div>
     {/each}
   </div>

@@ -28,6 +28,7 @@ import { createWorkspace, isWorkspace, listWorkspaces, loadWorkspace } from "./w
 import { createGit } from "./git.ts";
 import { createAuth } from "./auth.ts";
 import { listPatch, type ListPatch } from "./listpatch.ts";
+import { detectLang } from "./indexer.ts";
 import { asset, events, gatedServer, json, post, q, WEB, wsEvents, type Handler, type Subscribe } from "./http.ts";
 import { search } from "./search.ts";
 import { createLsp } from "./lsp.ts";
@@ -225,6 +226,7 @@ async function state() {
     features: arch?.features ?? [],
     tests: testsOf(root, sk, files),
     summary: arch?.summary ?? "",
+    code: detectLang(root) !== null, // false: nothing to describe in .cockpit/ (a folder of configs, docs)
     review,
     workspace: workspaceState(),
     guardrails: guardrailsState(files),

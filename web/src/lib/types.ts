@@ -36,6 +36,7 @@ export interface Live {
     integration: { file: string; tests: { name: string; line: number }[] }[];
   };
   summary: string;
+  code: boolean; // the project has code (a Cargo.toml, CMakeLists.txt…): only then is it described in .cockpit/
   review: Review | null;
   workspace: Workspace | null;
   guardrails: Guardrails;

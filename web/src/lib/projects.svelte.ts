@@ -15,7 +15,7 @@ import type { Live } from "./types";
 // A project's live state: its files and git, and its diagrams and code index for the map.
 export type Lite = Live;
 const EMPTY = { project: "", diagrams: [], problems: [], modules: [], layout: {}, live: null, files: [], status: [], changedFiles: [], changedItems: [], fileRevs: {},
-  git: { branch: null, head: "", upstream: null, ahead: 0, behind: 0 }, lines: 0, features: [], tests: { unit: [], integration: [] }, summary: "", review: null,
+  git: { branch: null, head: "", upstream: null, ahead: 0, behind: 0 }, lines: 0, code: false, features: [], tests: { unit: [], integration: [] }, summary: "", review: null,
   workspace: null, guardrails: { on: false, told: { docs: [], folders: [], ci: [] } }, private: null, root: "" } as unknown as Live;
 
 export class Project {
