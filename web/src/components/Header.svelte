@@ -9,6 +9,7 @@
   import { projects } from "../lib/projects.svelte";
   import { homeOf, openDiagram } from "../lib/state.svelte";
   import Icon from "./ui/Icon.svelte";
+  import { startFix } from "./SelfFix.svelte";
 
   let { ontoggleterm }: { ontoggleterm: () => void } = $props();
   const bootPage = S.cockpit?.page ?? 0; // the build this page was loaded from
@@ -128,6 +129,8 @@
       <button title="End the review" onclick={() => api.post("api/review/stop", { back: false })}>✕</button>
     </span>
   {/if}
+  <!-- cockpit dev: draw around something wrong on the app, for the agent on cockpit's checkout to fix (SelfFix.svelte) -->
+  {#if S.cockpit && !S.cockpit.release}<button class="livepill" title="Something looks wrong? Draw around it and say why: an agent on cockpit's checkout fixes it, in a panel over this window  (Ctrl+Shift+M)" onclick={startFix}><Icon name="pen-line" size={12} />fix cockpit</button>{/if}
   <!-- a newer release of cockpit (src/update.ts): install it, then restart into it -->
   {#if up?.busy}<span class="livepill" title="Installing cockpit {up.latest ?? ''}"><span class="spin"></span>updating</span>
   {:else if up?.installed}

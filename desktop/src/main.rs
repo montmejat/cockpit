@@ -60,6 +60,8 @@ const BRIDGE: &str = r#"(() => {
     restart: () => call("restart"),
     notify: (title, body, urgent) => call("notify", { title, body, urgent }),
     clipboardImage: () => call("clipboard_image"),
+    fileImage: (uri) => call("file_image", { uri }),
+    snapshot: () => call("snapshot"),
   };
 })();"#;
 
@@ -406,6 +408,14 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
             Ok(mut child) => { std::thread::spawn(move || { let _ = child.wait(); }); answer(true.into()) } // reaped when it closes
             Err(e) => answer(serde_json::json!({ "error": format!("couldn't start another window: {e}") })),
         },
+        // What the window shows, as the owner sees it (device pixels), as PNG: with what they drew
+        // around something wrong (src/selffix.ts).
+        "snapshot" => ui.view.snapshot(webkit6::SnapshotRegion::Visible, webkit6::SnapshotOptions::NONE, gio::Cancellable::NONE, move |r| {
+            answer(match r {
+                Ok(t) => serde_json::json!({ "media": "image/png", "data": glib::base64_encode(&t.save_to_png_bytes()).as_str() }),
+                Err(e) => serde_json::json!({ "error": e.to_string() }),
+            })
+        }),
         "start_drag" => {
             // From the press that is still down: GNOME moves the window until it's released.
             let press = ui.press.borrow().clone();
@@ -421,6 +431,12 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
         }
         // The clipboard's image, for a paste into the chat: WebKitGTK 6 gives the page none.
         "clipboard_image" => clipboard_image(win.clipboard(), answer),
+        // An image file dropped on the page (a file:// URI or a path), as PNG, or null.
+        "file_image" => {
+            let uri = msg["uri"].as_str().unwrap_or("");
+            let file = if uri.starts_with("file://") { gio::File::for_uri(uri) } else { gio::File::for_path(uri) };
+            answer(gdk::Texture::from_file(&file).ok().map(png_json).unwrap_or(serde_json::Value::Null))
+        }
         // A folder, for the page to use (a project to add to the workspace): its path, or null.
         "pick_folder" => pick_folder(move |p| answer(p.map(|p| serde_json::json!(p.to_string_lossy())).unwrap_or(serde_json::Value::Null))),
         "open_project" => {
@@ -443,7 +459,7 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
 /// image viewer's copy), else the first file copied (a file manager's copy) when it is an image.
 fn clipboard_image(cb: gdk::Clipboard, done: impl FnOnce(serde_json::Value) + 'static) {
     glib::spawn_future_local(async move {
-        let png = |t: gdk::Texture| serde_json::json!({ "media": "image/png", "data": glib::base64_encode(&t.save_to_png_bytes()).as_str() });
+        let png = png_json;
         let formats = cb.formats();
         let mut out = None;
         if formats.contains_type(gdk::Texture::static_type()) {
@@ -459,6 +475,11 @@ fn clipboard_image(cb: gdk::Clipboard, done: impl FnOnce(serde_json::Value) + 's
         }
         done(out.unwrap_or(serde_json::Value::Null));
     });
+}
+
+/// An image for the page: { media, data: base64 PNG }.
+fn png_json(t: gdk::Texture) -> serde_json::Value {
+    serde_json::json!({ "media": "image/png", "data": glib::base64_encode(&t.save_to_png_bytes()).as_str() })
 }
 
 // ---- Notifications -------------------------------------------------------------------------------
@@ -644,6 +665,15 @@ fn build(app: &adw::Application) {
             }
             decision.ignore();
             return true;
+        }
+        // A file dropped where the page doesn't take it would replace the page with it: never.
+        if kind == webkit6::PolicyDecisionType::NavigationAction {
+            if let Some(nav) = decision.downcast_ref::<webkit6::NavigationPolicyDecision>() {
+                if nav.navigation_action().and_then(|a| a.request()).and_then(|r| r.uri()).is_some_and(|u| u.starts_with("file:")) {
+                    decision.ignore();
+                    return true;
+                }
+            }
         }
         false
     });

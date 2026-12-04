@@ -95,6 +95,21 @@
       "status": "working",
       "description": "A GTK 4 / libadwaita window (WebKitGTK) that starts one server per project on a free port, switches projects in place, follows the desktop's accent and window buttons, notifies when an agent of the project shown finishes or needs you while you're in another window, and stops the servers when closed. Each server only lets in the page opened with its token (a random one per server from the app, or the link `npm run serve` prints), and refuses other host names for 127.0.0.1.",
       "modules": ["cockpit-desktop", "cockpit/web/src/lib/desktop", "cockpit/auth"]
+    },
+    {
+      "id": "self-fix",
+      "name": "Fix cockpit from cockpit",
+      "status": "partial",
+      "description": "In cockpit dev, \"fix cockpit\" in the top bar (Ctrl+Shift+M) opens a panel floating over the window with the chat of an agent working in cockpit's own checkout, and a pen: the owner draws around what's wrong right on the app, says why in a line, Enter. The agent gets the window's picture with the marks (the desktop app's own snapshot), the words, what the page has under each mark, and the window's size, scale and OS; it fixes, looks at it in WebKitGTK (npm run shot:webkit), and commits and pushes once the owner says it's good. A fix takes rounds: the next drawing goes into the same conversation (kept on disk) until the owner starts a new fix (or a day passes).",
+      "modules": ["cockpit/selffix", "cockpit/web/src/components/SelfFix", "cockpit/shot-webkit"],
+      "note": "Only in cockpit dev, and only locally: no issue or pull request is opened for someone else to take over. The picture needs the desktop app rebuilt (desktop/dev.sh) and reopened; without it the agent gets the marks and words only."
+    },
+    {
+      "id": "page-look",
+      "name": "One look: icons and sharp text",
+      "status": "working",
+      "description": "Every icon is a Lucide icon drawn by <Icon> at one line weight; text in scrolling boxes stays on the device-pixel grid (crisp.ts) so WebKitGTK doesn't blur it; the live streams go over WebSockets, which WebKitGTK doesn't count against its 6 connections per server (live.ts).",
+      "modules": ["cockpit/web/src/components/ui/Icon", "cockpit/web/src/lib/icons", "cockpit/web/src/lib/crisp", "cockpit/web/src/lib/live"]
     }
   ]
 }

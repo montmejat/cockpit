@@ -23,6 +23,9 @@ export interface Desktop {
   // The clipboard's image (a screenshot, or an image file copied), as PNG, or null: WebKitGTK 6
   // gives the page no file in a paste event for them (not in apps built before it)
   clipboardImage?(): Promise<{ media: string; data: string } | null>;
+  snapshot?(): Promise<{ media: "image/png"; data: string } | { error: string }>; // what the window shows, in device pixels (not in apps built before it)
+  fileImage?(uri: string): Promise<{ media: string; data: string } | null>; // an image file dropped (file:// URI or path), as PNG
+
 }
 declare global { interface Window { INIT: Live & { terminals: TermMeta[] }; cockpitDesktop?: Desktop } }
 

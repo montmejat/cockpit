@@ -13,6 +13,7 @@
     "guardrails": "tsx src/guardrails-cli.ts",
     "modules": "tsx src/modules.ts",
     "shot": "tsx src/shot.ts",
+    "shot:webkit": "tsx src/shot-webkit.ts",
     "test": "node --import tsx --test test/*.test.ts"
   },
   "devDependencies": {

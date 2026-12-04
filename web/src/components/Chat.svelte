@@ -14,12 +14,12 @@
   import type { ChatAgent, ChatCopy, ChatItem, ChatSession, Usage } from "../lib/types";
   import Icon from "./ui/Icon.svelte";
   import IconButton from "./ui/IconButton.svelte";
-  import { crisp } from "../lib/crisp";
   import Tab from "./ui/Tab.svelte";
   import Menu from "./ui/Menu.svelte";
 
-  let { pane, hidden, onactivity, agents, compact, listen, closable }: {
-    pane: number; hidden: boolean; onactivity: (ask: boolean) => void; agents: ChatAgent[];
+  // `base`: the chat's API (the project's; in cockpit dev also the one on cockpit's checkout, SelfFix.svelte)
+  let { pane, hidden, onactivity, agents, compact, listen, closable, base = "api/chat/" }: {
+    pane: number; hidden: boolean; onactivity: (ask: boolean) => void; agents: ChatAgent[]; base?: string;
     compact: boolean;
     listen: (pane: number, f: (e: any) => void) => () => void; closable: boolean;
   } = $props();
@@ -91,13 +91,15 @@
   let near = true;
   let list = $state<ChatSession[] | null>(null); // the conversations list, when open
   let usage: Usage | null = $state(null);
-  let hover = $state(false), pinned = $state(false), ctxEl: HTMLElement;
+  let hover = $state(false), pinned = $state(false), ctxEl = $state<HTMLElement>();
   const ctxPct = $derived(context ? Math.min(100, (100 * context.used) / context.max) : null);
   let listEl = $state<HTMLElement>(), titleEl = $state<HTMLElement>();
   const unpin = (e: PointerEvent) => {
     if (pinned && !ctxEl?.contains(e.target as Node)) pinned = false;
     if (list && !listEl?.contains(e.target as Node) && !titleEl?.contains(e.target as Node)) list = null;
   };
+  // The history closed: the messages are back, at their end (hidden, they lost their scroll).
+  $effect(() => { if (!list) untrack(() => stick(true)); });
   // File and code-name links in replies: every project of the window, this one first.
   const resolve = $derived(codeRefs([...projects].sort((a, b) => +b.here - +a.here).map((p) => ({ name: p.name, prefix: p.prefix, files: p.L.files ?? [], modules: p.L.modules ?? [] }))));
   // Copy a code block; the button shows a tick for a moment.
@@ -170,12 +172,15 @@
 
   // What you have open (lib/viewing.ts) goes with your message when it changed since the last one
   // in this conversation; its chip over the message box shows it, and its × leaves it out.
-  const view = $derived(viewing());
+  // The fix panel's chat (SelfFix.svelte) is bare: the conversation and the message box, nothing
+  // about the project (no history, split, model, context, "describe", nor what's open sent along).
+  const bare = $derived(base !== "api/chat/");
+  const view = $derived(bare ? null : viewing());
   let sentView = $state(""), skipView = $state("");
   const shownView = $derived(view && view.key !== sentView && view.key !== skipView ? view : null);
   // What's open, removed or already sent: offered again, faintly, for one click to add it back.
   const offeredView = $derived(view && !shownView ? view : null);
-  const post = (what: string, body: object = {}) => api.post("api/chat/" + what, { pane, ...body });
+  const post = (what: string, body: object = {}) => api.post(base + what, { pane, ...body });
   function send() {
     const t = text.trim();
     if (!t && !images.length && !attached.length) return;
@@ -225,15 +230,31 @@
     e.preventDefault();
     const el = e.currentTarget as HTMLTextAreaElement, from = el.selectionStart, to = el.selectionEnd;
     desk.clipboardImage().then(async (img) => {
-      if (img?.data) { const b = await (await fetch(`data:${img.media};base64,${img.data}`)).blob(); addImages([new File([b], "pasted.png", { type: img.media })]); }
+      if (img?.data) addImages([await fileOf(img)]);
       else if (txt) { el.setRangeText(txt, from, to, "end"); text = el.value; }
     }).catch((err) => (pasteErr = "couldn't read the clipboard: " + err));
   }
+  const fileOf = async (img: { media: string; data: string }) =>
+    new File([await (await fetch(`data:${img.media};base64,${img.data}`)).blob()], "pasted.png", { type: img.media });
+  // Images dropped anywhere on the chat. The desktop app's WebKit may give only the files' URIs:
+  // the app reads those.
+  const IMG = /\.(png|jpe?g|gif|webp|bmp|tiff?|avif|heic)$/i;
   function onDrop(e: DragEvent) {
     const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-    if (files.length) { e.preventDefault(); addImages(files); }
+    if (files.length) { e.preventDefault(); addImages(files); return; }
+    const uris = (e.dataTransfer?.getData("text/uri-list") || e.dataTransfer?.getData("text/plain") || "")
+      .split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith("#") && IMG.test(s));
+    const desk = window.cockpitDesktop;
+    if (!uris.length || !desk?.fileImage) return;
+    e.preventDefault();
+    pasteErr = "";
+    Promise.all(uris.map((u) => desk.fileImage!(u))).then(async (imgs) => {
+      const ok = imgs.filter((i): i is { media: string; data: string } => !!i?.data);
+      if (ok.length < imgs.length) pasteErr = "couldn't read that image";
+      if (ok.length) addImages(await Promise.all(ok.map(fileOf)));
+    }).catch((err) => (pasteErr = "couldn't read the image: " + err));
   }
-  async function loadUsage() { try { usage = await api.get<Usage>("api/chat/usage"); } catch {} }
+  async function loadUsage() { try { usage = await api.get<Usage>(base + "usage"); } catch {} }
   async function showList() {
     if (list) { list = null; return; }
     // Show the names already known at once (no "loading…" flash, no title flicker), then refresh.
@@ -250,7 +271,7 @@
   });
   // Never left on "loading…": once asked, the list is either there (maybe empty) or says why not.
   async function refreshList() {
-    try { const l = await api.get<ChatSession[]>("api/chat/sessions"); names = Array.isArray(l) ? l : []; listErr = ""; if (list) list = names; }
+    try { const l = await api.get<ChatSession[]>(base + "sessions"); names = Array.isArray(l) ? l : []; listErr = ""; if (list) list = names; }
     catch (e) { listErr = String(e instanceof Error ? e.message : e); }
     listed = true;
   }
@@ -259,7 +280,7 @@
   const nameOf = (id: string | null) => (id && names.find((x) => x.id === id)?.title) || (id ? "Chat" : "New chat");
   async function openSession(id: string) {
     list = null;
-    const r = await api.post<{ pane?: number }>("api/chat/open", { pane, id });
+    const r = await api.post<{ pane?: number }>(base + "open", { pane, id });
     if (r?.pane != null) chatFocus.pane = r.pane;
   }
   // The conversation's name ("Chat 3", or its /rename title), looked up once when it changes
@@ -275,7 +296,7 @@
   });
   // Deleting a past conversation: one click.
   async function remove(id: string) {
-    const r = await api.post<{ error?: string }>("api/chat/delete", { id }).catch((e) => ({ error: String(e) }));
+    const r = await api.post<{ error?: string }>(base + "delete", { id }).catch((e) => ({ error: String(e) }));
     if (!r?.error) await refreshList();
   }
 
@@ -295,7 +316,7 @@
   // .cockpit/), and no diagram yet. In a workspace, each in its own .cockpit/, and how they fit
   // together; the chat is the viewed project's (each project's server has its own).
   const todo = $derived(projects.filter((p) => p.L.project && p.L.code && !p.L.diagrams.length).map((p) => p.name));
-  const fresh = $derived(todo.length > 0);
+  const fresh = $derived(!bare && todo.length > 0);
   const inWs = $derived((S.workspace?.projects.length ?? 0) > 1);
   const describe = () => post("send", { text: inWs
     ? `Describe ${todo.length === 1 ? "the project " + todo[0] : "the projects " + todo.join(", ")} of this workspace, each in its own .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as each one needs. Then ${S.workspace?.system ? "add to" : "write"} how ${todo.length === 1 ? "it fits with the others" : "they fit together"} in the workspace's SYSTEM.md. Don't change the code.`
@@ -306,7 +327,8 @@
 
 {#snippet copyMark()}<Icon name="git-branch" size={12} class="ccopyi" />{/snippet}
 
-<section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onfocusin={() => (chatFocus.pane = pane)}>
+<section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onfocusin={() => { if (base === "api/chat/") chatFocus.pane = pane; }} ondrop={onDrop}>
+  {#if !bare}
   <div class="ctools">
     <span class="ctitle" title={me?.preview || "A new conversation"}>
       {#if me?.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if me?.busy}<span class="spin"></span>{/if}{#if me?.copy}<span class="cmark" title="Works in its own copy of the project">{@render copyMark()}</span>{/if}<span class="ctname">{nameOf(session)}</span>
@@ -319,13 +341,14 @@
     <IconButton label="Split: another chat below, in this tab" icon="rows-2" onclick={() => post("split")} />
     {#if closable}<IconButton label="Close this pane (its conversation stays in the history, and keeps working if it is)" icon="x" onclick={() => post("close")} />{/if}
   </div>
+  {/if}
   {#if list}
-    <!-- the frame (rounded, shadowed) doesn't scroll; the box inside it does, with square corners:
-         WebKitGTK draws a scroller clipped to rounded corners through a resampled layer (blurry) -->
+    <!-- in the messages' place, not floating over them: WebKitGTK drew a scroller in a floating,
+         shadowed box through a resampled layer (blurry text) -->
     <div class="clist" bind:this={listEl}>
       <input class="cfind" type="search" placeholder="Search conversations" aria-label="Search conversations" bind:this={findEl} bind:value={find}
         onkeydown={(e) => { if (e.key === "Enter" && found.length) openSession(found[0].id); }} />
-      <div class="clscroll" use:crisp>
+      <div class="clscroll">
       {#if !list.length && !unlisted.length}<p class="muted">{!listed ? "loading…" : listErr ? "Couldn't list the conversations: " + listErr : "No conversations yet."}</p>
       {:else if find.trim() && !found.length}<p class="muted">Nothing matches.</p>{/if}
       {#each find.trim() ? [] : unlisted as a (a.session ?? a.preview)}
@@ -351,7 +374,7 @@
       </div>
     </div>
   {/if}
-   <div class="msgs" bind:this={msgs} onscroll={() => (near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60)}>
+   <div class="msgs" class:hide={!!list} bind:this={msgs} onscroll={() => (near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60)}>
     {#each items as it (it.id)}
       {#if it.kind === "user"}<div class="cuser">{#if it.chips?.length}<div class="cchips">{#each it.chips as c}<span class="cchip">{c}</span>{/each}</div>{/if}{#if it.thumbs?.length || it.images}<div class="cthumbs">{#each it.thumbs ?? [] as t}<img src={t} alt="pasted" />{:else}<span class="muted">🖼 image</span>{/each}</div>{/if}{it.text}</div>
       {:else if it.kind === "text"}{#if it.text}{@const [kept, rest] = mdGrowing(it.id, it.text, resolve)}<div class="ctext" onclick={clickRef} role="presentation">{@html kept}{@html rest}</div>{/if}
@@ -437,7 +460,7 @@
         {#if pasteErr}<span class="bad">{pasteErr}</span>{/if}
       </div>
     {/if}
-    <textarea onpaste={onPaste} ondrop={onDrop} rows={compact ? 1 : 3} bind:this={ta} bind:value={text} placeholder="Ask the agent…"
+    <textarea onpaste={onPaste} rows={compact ? 1 : 3} bind:this={ta} bind:value={text} placeholder="Ask the agent…"
       onkeydown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } else if (e.key === "Backspace" && !text && attached.length) { e.preventDefault(); attached = attached.slice(0, -1); } }}></textarea>
       {#if attached.length || shownView || offeredView}
       <div class="cchips pending">
@@ -450,8 +473,9 @@
     <div class="crow">
       {#if busy}<span class="muted cwork"><span class="spin"></span>working…</span>{/if}
       <span class="grow"></span>
-      {#if models.length > 1}<Menu up label="Model the agent answers with" value={model} options={models} onpick={(m) => { model = m; post("model", { model }); }} />{/if}
+      {#if !bare && models.length > 1}<Menu up label="Model the agent answers with" value={model} options={models} onpick={(m) => { model = m; post("model", { model }); }} />{/if}
       <!-- how full the context is: a ring by "send"; hovering shows the numbers and plan usage, a click keeps them open -->
+      {#if !bare}
       <span class="ctx" bind:this={ctxEl} role="group" onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
         <button type="button" class="ring {ctxPct == null ? '' : level(ctxPct)}" onclick={() => (pinned = !pinned)}
           aria-label={context ? `Context ${Math.round(ctxPct ?? 0)}% used; plan usage` : "Context and plan usage"} aria-expanded={hover || pinned}>
@@ -481,6 +505,7 @@
           </div>
         {/if}
       </span>
+      {/if}
       <!-- one round button in a fixed spot: stop while the agent works and nothing is typed, send otherwise
            (a message typed mid-turn reaches the agent while it works) -->
       {#if busy && !text.trim() && !images.length}

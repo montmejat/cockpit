@@ -16,6 +16,7 @@
   import Guardrails from "./components/Guardrails.svelte";
   import Home from "./components/Home.svelte";
   import MrTab from "./components/MrTab.svelte";
+  import SelfFix, { startFix } from "./components/SelfFix.svelte";
   import { byId, homeOf, M, openCommit, openDiagram, openFile, openGuardrails, openMrs, showChat, showProject, ui, cur, mapTab, saveTabs, toggleChat, toggleHelp } from "./lib/state.svelte";
   import { projects } from "./lib/projects.svelte";
   import Grip, { savedWidth } from "./components/Grip.svelte";
@@ -79,6 +80,8 @@
     // Ctrl+P opens a file by name, Ctrl+Shift+F searches the project.
     else if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === "p") { e.preventDefault(); e.stopPropagation(); palette?.open("files"); }
     else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopPropagation(); palette?.open("search"); }
+    // Ctrl+Shift+M (cockpit dev): draw around something wrong on the app, for an agent to fix it (SelfFix.svelte).
+    else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === "m" && M.cockpit && !M.cockpit.release) { e.preventDefault(); e.stopPropagation(); startFix(); }
     else if (e.ctrlKey && !e.shiftKey && !e.altKey && (e.key === "k" || e.key === "K") && !inEditor && !(e.target as HTMLElement).closest?.("input,textarea,.xterm")) { e.preventDefault(); term?.openAsk(); }
   }
 
@@ -98,6 +101,7 @@
 <Palette bind:this={palette} />
 <Confirm />
 <Tooltips />
+{#if M.cockpit && !M.cockpit.release}<SelfFix />{/if}
 <Header ontoggleterm={() => term?.toggle(true)} />
 <main>
   <Sidebar />

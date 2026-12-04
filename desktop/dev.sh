@@ -5,12 +5,13 @@
 # after a restart (it offers "restart cockpit").
 #   desktop/dev.sh           build the page, add "cockpit dev" to the app menu (once), and open it
 #   desktop/dev.sh --menu    only add the menu entry
-# It runs the installed binary (~/.local/bin/cockpit, from desktop/release.sh or desktop/install.sh)
-# with COCKPIT_HOME set to this checkout, so the release itself is left alone.
+# It runs this checkout's own desktop app (desktop/target/release/cockpit, built here), so a change
+# to the app itself (desktop/src) is tried too; the installed release is left alone. Rerun it after
+# such a change, then close and reopen cockpit dev.
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-BIN="$HOME/.local/bin/cockpit"
-[ -x "$BIN" ] || { echo "no $BIN yet: install cockpit first (desktop/release.sh)"; exit 1; }
+(cd "$REPO/desktop" && cargo build --release --quiet)
+BIN="$REPO/desktop/${CARGO_TARGET_DIR:-target}/release/cockpit"
 
 # The launcher, with the same patched WebKitGTK as the release's if it has one (README).
 LIB=$(sed -n 's/^Exec=env LD_LIBRARY_PATH=\([^ ]*\) .*/\1/p' ~/.local/share/applications/cockpit.desktop 2>/dev/null | head -1)

@@ -15,7 +15,8 @@
   import IconButton from "./ui/IconButton.svelte";
   import Tab from "./ui/Tab.svelte";
 
-  let { hidden, onactivity }: { hidden: boolean; onactivity: (ask: boolean) => void } = $props();
+  // `base`: the chat's API (the project's; in cockpit dev also the one on cockpit's checkout, SelfFix.svelte)
+  let { hidden, onactivity, base = "api/chat/" }: { hidden: boolean; onactivity: (ask: boolean) => void; base?: string } = $props();
 
   type Ev = { type: string; pane?: number; [k: string]: any };
   let ids = $state<number[]>([]);
@@ -31,7 +32,7 @@
   }
   function setIds(next: number[]) {
     ids = next;
-    if (!next.includes(chatFocus.pane)) chatFocus.pane = next[0] ?? 0;
+    if (base === "api/chat/" && !next.includes(chatFocus.pane)) chatFocus.pane = next[0] ?? 0; // the project's chat's panes only
   }
 
   // Order and sizes, by pane id. A pane the order doesn't know yet goes last.
@@ -125,13 +126,13 @@
     const unknown = agents.flatMap((a) => (a.tab != null && a.session && !asked.has(a.session) ? [a.session] : []));
     if (!unknown.length) return;
     for (const s of unknown) asked.add(s);
-    api.get<ChatSession[]>("api/chat/sessions").then((l) => { if (Array.isArray(l)) names = l; }).catch(() => {});
+    api.get<ChatSession[]>(base + "sessions").then((l) => { if (Array.isArray(l)) names = l; }).catch(() => {});
   });
   const agentOf = (key: number) => agents.find((a) => a.key === key);
   const nameOf = (a: ChatAgent | undefined) => (a?.session && names.find((x) => x.id === a.session)?.title) || (a?.session ? "Chat" : "New chat");
   const tabAgents = (t: ChatTabs[number]) => t.panes.flatMap((p) => agentOf(p.key) ?? []);
-  const pick = (id: number) => { if (id !== on) api.post("api/chat/tab", { tab: id }); };
-  const closeTab = (id: number) => api.post("api/chat/tab/close", { tab: id });
+  const pick = (id: number) => { if (id !== on) api.post(base + "tab", { tab: id }); };
+  const closeTab = (id: number) => api.post(base + "tab/close", { tab: id });
   function tabKeys(e: KeyboardEvent) {
     if (!e.ctrlKey || e.altKey || e.metaKey || (e.key !== "PageUp" && e.key !== "PageDown") || tabs.length < 2) return;
     e.preventDefault(); e.stopPropagation();
@@ -140,7 +141,7 @@
   }
 
   onMount(() => {
-    return live("api/chat/events", (e: Ev) => {
+    return live(base + "events", (e: Ev) => {
       if (e.type === "init") {
         for (const p of e.panes) { const s = { ...p, type: "pane" }; snaps.set(p.pane, s); subs.get(p.pane)?.(s); }
         agents = e.agents; tabs = e.tabs; on = e.on;
@@ -172,12 +173,12 @@
         </Tab>
       {/each}
     </div>
-    <IconButton label="New tab: a new conversation" icon="plus" onclick={() => api.post("api/chat/new")} />
+    <IconButton label="New tab: a new conversation" icon="plus" onclick={() => api.post(base + "new")} />
   </div>
   {#each shown as id, i (id)}
     {#if i > 0}<div class="csplit" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click for the same height" onpointerdown={(e) => resize(e, i)} ondblclick={() => even(i)}></div>{/if}
     <div class="cpane" class:lifted={drag?.id === id} data-cpane={id} style:flex-grow={grow[id]} bind:clientHeight={heights[id]} onpointerdown={(e) => grab(e, id)} role="presentation">
-      <Chat pane={id} {hidden} {onactivity} {agents} compact={shown.length > 1 && (heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1 || tabs.length > 1} />
+      <Chat pane={id} {hidden} {onactivity} {agents} compact={shown.length > 1 && (heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1 || tabs.length > 1} {base} />
     </div>
   {/each}
   {#if drag}<div class="cdrop" style:top="{drag.y}px"></div>{/if}

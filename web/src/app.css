@@ -495,9 +495,11 @@ button.chip:hover{border-color:var(--accent);color:var(--accent)}
 .ctitle{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
 .chist{display:inline-flex;align-items:center;gap:4px;flex:none}
 .cfind{width:100%;box-sizing:border-box;height:var(--ctl);margin:0 0 4px;padding:0 8px;font:inherit;font-size:var(--fs-s);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);outline:none}.cfind:focus{border-color:var(--accent)}
-.chat.compact .clist{max-height:50vh}.cpane:last-child:not(:first-child) .chat.compact .clist{top:auto;bottom:100%}
 .cwork{display:inline-flex;align-items:center;gap:6px}
-.clist{position:absolute;z-index:30;top:calc(var(--bar-h) - 2px);left:8px;right:8px;max-height:60%;display:flex;flex-direction:column;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-pop)}
+/* the history takes the messages' place, in the flow like them: a scroller floating in a shadowed
+   popover came out blurry in WebKitGTK (its layer resampled), the messages' never did */
+.clist{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 8px 0}
+.msgs.hide{display:none}
 .clist p{padding:4px 12px;margin:0}
 .clscroll{flex:1;min-height:0;overflow:auto}
 /* the conversations: rounded rows, the whole row lights up; the open one is raised like a tab */
@@ -998,3 +1000,18 @@ button.mrall:hover{color:var(--rev);background:none}button.mrall svg{fill:none;s
 #project .perr{margin-top:10px;padding:6px 10px;border-radius:var(--r-m);font-size:var(--fs-s);color:var(--bad);background:color-mix(in oklab,var(--bad) 10%,transparent);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #project .lrow.static .pval .dot{align-self:center}
 #project .lrow.static .pval .dot:not(.st-working){box-sizing:border-box;border:1.5px solid var(--muted)}
+/* fixing cockpit from cockpit (components/SelfFix.svelte): the pen's layer over the whole app,
+   and the panel with the fix's chat floating above it, bottom right */
+#fixpen{position:fixed;inset:0;width:100%;height:100%;z-index:1999;cursor:crosshair;touch-action:none}
+#fixpanel{position:fixed;right:16px;bottom:16px;z-index:2000;width:min(440px,calc(100% - 32px));height:min(620px,calc(100% - 80px));display:flex;flex-direction:column;border-radius:var(--r-l);overflow:hidden;box-shadow:0 0 0 1px var(--line),var(--shadow-pop)}
+#fixpanel.small{height:auto}
+#fixpanel > header{display:flex;align-items:center;gap:2px;height:var(--bar-h);padding:0 6px 0 12px;border-bottom:1px solid var(--line);flex:none}
+#fixpanel .fixnote{display:flex;align-items:center;gap:6px;padding:8px;border-bottom:1px solid var(--line);flex:none}
+#fixpanel .fixhint{flex:none;font-size:var(--fs-s);color:var(--bad);font-weight:600}
+#fixpanel .fixnote input{flex:1;min-width:0;font:inherit;font-size:var(--fs-m);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);padding:3px 8px;outline:none}
+#fixpanel .fixnote input:focus{border-color:var(--accent)}
+#fixpanel button.go{background:var(--accent);color:var(--on-accent)}
+#fixpanel .fixerr{margin:0;padding:6px 12px;color:var(--bad);font-size:var(--fs-s);flex:none}
+#fixpanel .fixchat{flex:1;min-height:0;display:flex;flex-direction:column}
+#fixpanel .fixchat > .chats{flex:1;min-height:0}
+#fixpanel .fixchat .cbar{display:none} /* one conversation at a time here: the fix under way */

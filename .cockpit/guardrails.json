@@ -72,8 +72,8 @@
     },
     {
       "id": "look-before-done", "layer": "prose", "since": "2026-11-24",
-      "rule": "A change to how the page looks is looked at before it's called done: npm run -s shot -- . [--query file=…] [--key …] [--clip selector --zoom 3] takes a screenshot from its own server and headless Firefox; read the picture",
-      "why": "UI changes were committed after only a type check and a build; odd borders on the terminal tabs reached the owner. The desktop app is WebKitGTK, so Firefox shows most but not all of what the owner sees"
+      "rule": "A change to how the page looks is looked at before it's called done, in WebKitGTK at the owner's scale, in every state it shows up in (a review open, a hover, a busy spinner): npm run -s shot:webkit -- <project> [--scale 1] [--js \"…\" --wait ms]... renders it in the desktop app's engine; npm run -s shot (headless Firefox, --clip --zoom) helps to zoom in. Read the picture",
+      "why": "UI changes were committed after only a type check and a build; odd borders on the terminal tabs reached the owner. Then icons that looked fine in Firefox and at 2x broke at 1x in WebKitGTK, and a change was called ready without opening the review mode it changed"
     },
     {
       "id": "quiet-settings", "layer": "prose", "since": "2026-11-22",

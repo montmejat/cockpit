@@ -38,6 +38,7 @@ import type { Peer } from "./workspace-servers.ts";
 import { liveTurn } from "./live-turn.ts";
 import { agentDocs } from "./agent-docs.ts";
 import { isTrusted, lastResults, loadGuardrails, runChecks, runningChecks, trust } from "./guardrails.ts";
+import { forgetFix, HOME, isHome, selfFixOn, sendReport } from "./selffix.ts";
 
 const args = process.argv.slice(2);
 const opt = (n: string) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : undefined);
@@ -62,6 +63,10 @@ const ask = createAsk(root); // the terminal's ask line: words → a command
 const review = createReview(root, name, () => changed()); // reviewing a merge request against its target
 const tracker = createTracker(root); // the open merge requests and where each stands (mrs.ts)
 const chat = createChat(root, name, terms, index, () => changed(), workspace, reviewForAgent); // the agent, run by cockpit itself
+// cockpit dev: the chat on cockpit's own checkout, for fixing cockpit from this window (selffix.ts);
+// made when first asked for. This project's own when it is the checkout.
+let fixChatMade: typeof chat | null = null;
+const fixChat = () => (fixChatMade ??= isHome(root) ? chat : createChat(HOME, "cockpit", terms, createIndex(HOME, "cockpit")));
 const lsp = createLsp(root); // language servers for the editor
 // Started by a workspace's host: go when it goes.
 if (process.env.COCKPIT_CHILD) { process.stdin.resume(); process.stdin.on("close", () => process.exit(0)); }
@@ -335,7 +340,38 @@ function desktopLook() {
 const streams: Record<string, () => [unknown, Subscribe]> = {
   "/api/events": () => [{ type: "full", state: current }, (send) => { pages.add(send); return () => pages.delete(send); }],
   "/api/chat/events": () => [{ type: "init", ...chat.snapshot() }, chat.subscribe],
+  ...(selfFixOn(VERSION.release) ? { "/api/selffix/chat/events": (): [unknown, Subscribe] => [{ type: "init", ...fixChat().snapshot() }, fixChat().subscribe] } : {}),
 };
+
+// A chat's routes under `p` (the project's, and in cockpit dev the one on cockpit's checkout).
+function chatRoutes(p: string, the: () => typeof chat): Record<string, Handler> {
+  return {
+    [`GET ${p}/events`]: (req, res) => events(req, res, ...streams[`${p}/events`]()),
+    [`GET ${p}/sessions`]: async (_req, res) => json(res, await the().sessions()),
+    [`GET ${p}/usage`]: async (_req, res) => json(res, await the().usage()),
+    // `pane`: which chat pane (none: the top one).
+    // `attached`: context sent along ({ label, text }, e.g. a terminal command and its output).
+    [`POST ${p}/send`]: post(({ pane, text, images = [], attached = [] }) => {
+      if (typeof text !== "string") throw new Error("expected text");
+      if (!Array.isArray(images) || !images.every((i) => i && IMAGE_TYPES.includes(i.media) && typeof i.data === "string" && typeof i.thumb === "string")) throw new Error("images: expected { media, data, thumb } (png, jpeg, gif or webp)");
+      if (!Array.isArray(attached) || !attached.every((a) => a && typeof a.label === "string" && typeof a.text === "string")) throw new Error("attached: expected { label, text }");
+      the().send(pane, text, images, attached.map((a) => ({ label: a.label.slice(0, 200), text: a.text.slice(0, 60_000) })));
+    }),
+    [`POST ${p}/answer`]: post(({ id, allow }) => the().answer(String(id), !!allow)),
+    [`POST ${p}/stop`]: post(({ pane }) => the().stop(pane)),
+    [`POST ${p}/model`]: post(({ model }) => the().setModel(String(model))),
+    [`POST ${p}/new`]: post(() => the().reset()),
+    [`POST ${p}/open`]: post(({ pane, id }) => the().open(pane, String(id))),
+    [`POST ${p}/tab`]: post(({ tab }) => the().pick(tab)),
+    [`POST ${p}/tab/close`]: post(({ tab }) => the().closeTab(tab)),
+    // a conversation's own copy of the project: bring, discard, undo, fix (src/copies.ts)
+    [`POST ${p}/copy`]: post(({ pane, what }) => the().copy(pane, what)),
+    [`GET ${p}/copy/diff`]: async (_req, res, url) => json(res, await the().copyDiff(q(url, "id"), q(url, "path"))),
+    [`POST ${p}/split`]: post(({ pane }) => the().split(pane)),
+    [`POST ${p}/close`]: post(({ pane }) => the().closePane(pane)),
+    [`POST ${p}/delete`]: post(({ id }) => the().remove(String(id))),
+  };
+}
 
 const routes: Record<string, Handler> = {
   "GET /": (_req, res) => res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page()),
@@ -418,30 +454,17 @@ const routes: Record<string, Handler> = {
   "POST /api/review/threads": post(async () => { await review.refreshThreads(); await recompute(); return review.threads().error ? { error: review.threads().error } : {}; }),
 
   // the agent chat
-  "GET /api/chat/events": (req, res) => events(req, res, ...streams["/api/chat/events"]()),
-  "GET /api/chat/sessions": async (_req, res) => json(res, await chat.sessions()),
-  "GET /api/chat/usage": async (_req, res) => json(res, await chat.usage()),
-  // `pane`: which chat pane (none: the top one).
-  // `attached`: context sent along ({ label, text }, e.g. a terminal command and its output).
-  "POST /api/chat/send": post(({ pane, text, images = [], attached = [] }) => {
-    if (typeof text !== "string") throw new Error("expected text");
-    if (!Array.isArray(images) || !images.every((i) => i && IMAGE_TYPES.includes(i.media) && typeof i.data === "string" && typeof i.thumb === "string")) throw new Error("images: expected { media, data, thumb } (png, jpeg, gif or webp)");
-    if (!Array.isArray(attached) || !attached.every((a) => a && typeof a.label === "string" && typeof a.text === "string")) throw new Error("attached: expected { label, text }");
-    chat.send(pane, text, images, attached.map((a) => ({ label: a.label.slice(0, 200), text: a.text.slice(0, 60_000) })));
-  }),
-  "POST /api/chat/answer": post(({ id, allow }) => chat.answer(String(id), !!allow)),
-  "POST /api/chat/stop": post(({ pane }) => chat.stop(pane)),
-  "POST /api/chat/model": post(({ model }) => chat.setModel(String(model))),
-  "POST /api/chat/new": post(() => chat.reset()),
-  "POST /api/chat/open": post(({ pane, id }) => chat.open(pane, String(id))),
-  "POST /api/chat/tab": post(({ tab }) => chat.pick(tab)),
-  "POST /api/chat/tab/close": post(({ tab }) => chat.closeTab(tab)),
-  // a conversation's own copy of the project: bring, discard, undo, fix (src/copies.ts)
-  "POST /api/chat/copy": post(({ pane, what }) => chat.copy(pane, what)),
-  "GET /api/chat/copy/diff": async (_req, res, url) => json(res, await chat.copyDiff(q(url, "id"), q(url, "path"))),
-  "POST /api/chat/split": post(({ pane }) => chat.split(pane)),
-  "POST /api/chat/close": post(({ pane }) => chat.closePane(pane)),
-  "POST /api/chat/delete": post(({ id }) => chat.remove(String(id))),
+  ...chatRoutes("/api/chat", () => chat),
+  // cockpit dev: the chat on cockpit's own checkout, floating over the window, and what the owner
+  // drew around on the page, sent to it (selffix.ts)
+  ...(selfFixOn(VERSION.release) ? {
+    ...chatRoutes("/api/selffix/chat", fixChat),
+    "POST /api/selffix/send": post((body) => {
+      if (body?.image && (!IMAGE_TYPES.includes(body.image.media) || typeof body.image.data !== "string" || typeof body.image.thumb !== "string")) throw new Error("image: expected { media, data, thumb }");
+      return sendReport(fixChat(), body);
+    }),
+    "POST /api/selffix/new": post(() => { forgetFix(); return fixChat().reset(); }),
+  } : {}),
 
   // terminals
   "GET /api/term/list": (_req, res) => json(res, terms.list()),
