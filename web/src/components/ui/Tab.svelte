@@ -5,6 +5,7 @@
   // tab's ring room so a scrolling strip doesn't clip it. The look is the .seg rules in app.css;
   // the raised look itself (.raised, .seg.on) is written once there.
   import type { Snippet } from "svelte";
+  import Icon from "./Icon.svelte";
   let { on, title, label, onselect, onclose, closeLabel = "Close", fill = false, class: cls = "", children }: {
     on: boolean; title?: string; label?: string; onselect: () => void;
     onclose?: () => void; closeLabel?: string; fill?: boolean; class?: string; children: Snippet;
@@ -17,7 +18,7 @@
   {@render children()}
   {#if onclose}
     <button type="button" class="segx" title={closeLabel} aria-label={closeLabel} onclick={(e) => { e.stopPropagation(); onclose(); }}>
-      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5l5 5M8.5 3.5l-5 5" /></svg>
+      <Icon name="x" size={12} />
     </button>
   {/if}
 </div>

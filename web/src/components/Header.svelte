@@ -8,6 +8,7 @@
   import { windowButtons, type WinButton } from "../lib/desktop";
   import { projects } from "../lib/projects.svelte";
   import { homeOf, openDiagram } from "../lib/state.svelte";
+  import Icon from "./ui/Icon.svelte";
 
   let { ontoggleterm }: { ontoggleterm: () => void } = $props();
   const bootPage = S.cockpit?.page ?? 0; // the build this page was loaded from
@@ -153,14 +154,14 @@
   <!-- the window's name: the workspace (all its projects), or the project; in the desktop app a
        menu to open another folder, a workspace or a recent project -->
   {#snippet title()}
-    {#if S.workspace}<svg class="tico" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="1.5" y="1.5" width="4" height="4" rx="1" /><rect x="8.5" y="1.5" width="4" height="4" rx="1" /><rect x="1.5" y="8.5" width="4" height="4" rx="1" /><rect x="8.5" y="8.5" width="4" height="4" rx="1" /></svg>{/if}
+    {#if S.workspace}<Icon name="layout-grid" size={14} class="tico" />{/if}
     <h1>{S.workspace?.name ?? S.project}</h1>
     <!-- run from the checkout (desktop/dev.sh), not a release: say so, so the two windows never get mixed up -->
     {#if S.cockpit && !S.cockpit.release}<span class="devtag" title="cockpit {S.cockpit.version}: run from its checkout, so what's edited there is what runs (desktop/dev.sh)">dev</span>{/if}
   {/snippet}
   {#if win}
     <button class="projbtn" class:on={projOpen} title={S.workspace ? `Workspace ${S.workspace.name}: ${S.workspace.projects.map((p) => p.name).join(", ")}` : "Open another folder  (Ctrl+O)"} aria-expanded={projOpen} aria-haspopup="menu" onclick={toggleProj}>
-      {@render title()}<svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" /></svg>
+      {@render title()}<Icon name="chevron-down" size={12} class="chev" />
     </button>
   {:else}<span class="projbtn static" title={S.workspace ? `Workspace ${S.workspace.name}: ${S.workspace.projects.map((p) => p.name).join(", ")}` : S.project}>{@render title()}</span>{/if}
   {#if projOpen}
@@ -170,22 +171,22 @@
           <div class="pmhead"><span>Workspace</span><span class="pmhint" title={S.workspace.dir + "/workspace.json"}>{tilde(S.workspace.dir)}</span></div>
           {#each S.workspace.projects as p (p.path)}
             <button class="pmrow" role="menuitem" title="{p.path}{p.summary ? '\n\n' + p.summary : ''}" onclick={() => showOnMap(p.name)}>
-              <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1 1h5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" /></svg>
+              <Icon name="folder" class="pmico" />
               <span class="pmtext"><span class="pmname">{p.name}</span><span class="pmsub">{tilde(p.path)}</span></span>
             </button>
           {/each}
           <button class="pmrow pmact" role="menuitem" onclick={addFolder}>
-            <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8.5 4v9M4 8.5h9" /></svg><span class="pmname">Add Folder to Workspace…</span>
+            <Icon name="folder-plus" class="pmico" /><span class="pmname">Add Folder to Workspace…</span>
           </button>
         </div>
       {/if}
       <div class="pmsec">
         <button class="pmrow pmact" role="menuitem" onclick={() => openFolder()}>
-          <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1 1h5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" /></svg>
+          <Icon name="folder" class="pmico" />
           <span class="pmname">Open Folder…</span><kbd>Ctrl+O</kbd>
         </button>
         <button class="pmrow pmact" role="menuitem" onclick={newWindow}>
-          <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5" /><path d="M2.5 6.5h11" /></svg>
+          <Icon name="app-window" class="pmico" />
           <span class="pmname">New Window</span><kbd>Ctrl+Shift+N</kbd>
         </button>
       </div>
@@ -193,7 +194,7 @@
         <div class="pmhead"><span>{S.workspace ? "Other workspaces" : "Workspaces"}</span></div>
         {#each others as w (w.dir)}
           <button class="pmrow" role="menuitem" title={w.projects.join("\n")} onclick={() => openFolder(w.dir)}>
-            <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="2.5" width="4" height="4" rx="1" /><rect x="9.5" y="2.5" width="4" height="4" rx="1" /><rect x="2.5" y="9.5" width="4" height="4" rx="1" /><rect x="9.5" y="9.5" width="4" height="4" rx="1" /></svg>
+            <Icon name="layout-grid" class="pmico" />
             <span class="pmtext"><span class="pmname">{w.name}</span><span class="pmsub">{w.projects.map((p) => p.split("/").pop()).join(" · ")}</span></span>
           </button>
         {/each}
@@ -205,7 +206,7 @@
           </form>
         {:else}
           <button class="pmrow pmact" role="menuitem" onclick={() => (naming = true)} title={S.workspace ? "A new workspace with this one's projects" : `A new workspace with ${S.project} in it; add more projects to it from here`}>
-            <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8.5 4v9M4 8.5h9" /></svg><span class="pmname">New Workspace…</span>
+            <Icon name="plus" class="pmico" /><span class="pmname">New Workspace…</span>
           </button>
         {/if}
       </div>
@@ -214,7 +215,7 @@
           <div class="pmhead"><span>Recent</span></div>
           {#each recents as r (r.path)}
             <button class="pmrow" role="menuitem" title={r.path} onclick={() => openFolder(r.path)}>
-              <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" /><path d="M8.5 5.5v3l2 1.5" /></svg>
+              <Icon name="clock" class="pmico" />
               <span class="pmtext"><span class="pmname">{r.name}</span><span class="pmsub">{tilde(r.path)}</span></span>
             </button>
           {/each}

@@ -6,6 +6,7 @@
   // project is a root folder of its own (projects.svelte.ts), like VS Code's multi-root workspace.
   import { C, cur, folders, openFile, rootKey, S, setFolder } from "../lib/state.svelte";
   import { fileIcon, SHAPES } from "../lib/fileicons";
+  import Icon from "./ui/Icon.svelte";
   import { many, projects, type Lite } from "../lib/projects.svelte";
 
   const STEP = 12, PAD = 8; // indent per level, left padding
@@ -57,7 +58,7 @@
   {#each d.dirs as sub (sub.path)}
     {@const open = isOpen(sub)}
     <button class="trow folder" class:changed={dirty.has(sub.path)} style={rowStyle(depth)} onclick={() => setFolder(sub.path, !open)} title={sub.path}>
-      <span class="tlead"><svg class="chev" class:open viewBox="0 0 16 16"><path d="M6.5 4.5 10 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="tlead"><Icon name="chevron-right" class={open ? "chev open" : "chev"} /></span>
       <span class="tname">{sub.name}</span>
     </button>
     {#if open}{@render dir(sub, depth + 1)}{/if}
@@ -69,7 +70,7 @@
     <button class="trow file st-{st === 'U' ? 'A' : st ?? (rv ? 'rev' : '')}" class:sel={openPath === f.path} style={rowStyle(depth)} onclick={() => openFile(f.path)} title={f.path}>
       <span class="tlead fi fi-{ic.color}">
         {#if C.touched.has(f.path)}<span class="agentdot" title="the agent is editing it">◉</span>
-        {:else if ic.shape}<svg viewBox="0 0 16 16">{@html SHAPES[ic.shape]}</svg>
+        {:else if ic.shape}<Icon name={SHAPES[ic.shape]} />
         {:else}<span class="fl" class:long={ic.label!.length > 1}>{ic.label}</span>{/if}
       </span>
       <span class="tname">{f.name}</span>
@@ -83,7 +84,7 @@
     {#each trees as { p, tree } (p.name)}
       {@const open = folders[rootKey(p.prefix)] ?? true}
       <button class="trow folder troot" class:changed={p.L.status.length > 0} onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path}>
-        <span class="tlead"><svg class="chev" class:open viewBox="0 0 16 16"><path d="M6.5 4.5 10 8l-3.5 3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="tlead"><Icon name="chevron-right" class={open ? "chev open" : "chev"} /></span>
         <span class="tname">{p.name}</span>
       </button>
       {#if open}{@render dir(tree, 1)}{/if}

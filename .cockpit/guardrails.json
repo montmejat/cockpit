@@ -10,10 +10,16 @@
     { "id": "gated", "name": "Servers gated", "run": "node .cockpit/checks/gated.mjs", "timeout": 30 },
     { "id": "sync-calls", "name": "No new sync commands", "run": "node .cockpit/checks/sync-calls.mjs", "timeout": 30 },
     { "id": "pieces", "name": "Shared UI pieces", "run": "node .cockpit/checks/pieces.mjs", "timeout": 30 },
+    { "id": "icons", "name": "One icon set", "run": "node .cockpit/checks/icons.mjs", "timeout": 30 },
     { "id": "workspace", "name": "Workspace pages", "run": "node --import tsx .cockpit/checks/workspace.mjs", "timeout": 180 },
     { "id": "tests", "name": "Tests", "run": "out=$(npm test 2>&1); s=$?; echo \"$out\" | grep -E -A12 '^not ok' | head -60; echo \"$out\" | grep -E '^# (pass|fail)'; exit $s", "timeout": 120 }
   ],
   "rules": [
+    {
+      "id": "one-icon-set", "layer": "static", "checks": ["icons"], "since": "2026-12-04",
+      "rule": "Every icon is a Lucide icon from web/src/lib/icons.ts, drawn by <Icon> (components/ui/Icon.svelte) or iconSvg(), at one line weight (1.25px at any size); no hand-drawn <svg> icons. Spinners are the .spin rule, turned by its gradient angle, never a rotated box",
+      "why": "the hand-drawn icons each had their own grid and weight: at 16px the 1px rings broke into grey bits and the set looked cheap; the spinner, a rotated 12px layer, came out lumpy in WebKitGTK"
+    },
     {
       "id": "server-gated", "layer": "design", "checks": ["gated", "tests"], "since": "2026-11-22",
       "rule": "Every route and WebSocket of the server goes through auth.check (src/auth.ts): servers are made only by gatedServer() (src/http.ts), which puts the gate before every request and upgrade",

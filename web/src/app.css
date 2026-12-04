@@ -370,9 +370,14 @@ button.csend:hover{background:color-mix(in oklab,var(--accent) 88%,var(--shade))
 button.csend:disabled{background:var(--btn);color:var(--muted);cursor:default}
 button.csend svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 button.csend.stop{background:var(--fg);color:var(--bg)}button.csend.stop svg{fill:currentColor;stroke:none}
-/* a ring with a fading tail, drawn by a gradient under a mask: smooth at any zoom, and an even
-   box (no border) so it turns about its exact center instead of wobbling */
-.spin{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;color:var(--accent);background:conic-gradient(from 0deg,transparent 0 12%,currentColor);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.4px),var(--fg) calc(100% - 1.9px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.4px),var(--fg) calc(100% - 1.9px));animation:spin .9s linear infinite;vertical-align:middle;will-change:transform}
+/* a ring with a fading tail, drawn by a gradient under a mask. It turns by turning the gradient
+   (--spin-a), never the box: a box turned by transform is a texture WebKitGTK resamples at every
+   angle, which drew a 12px ring lumpy and out of round. Repainting the gradient keeps it a true
+   circle on the pixel grid in every frame. */
+@property --spin-a{syntax:"<angle>";inherits:false;initial-value:0deg}
+.spin{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;color:var(--accent);background:conic-gradient(from var(--spin-a),transparent 0 15%,currentColor);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.25px),var(--fg) calc(100% - 1.75px));mask:radial-gradient(farthest-side,transparent calc(100% - 2.25px),var(--fg) calc(100% - 1.75px));animation:spin-a .8s linear infinite;vertical-align:middle}
+@keyframes spin-a{to{--spin-a:360deg}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* terminal drawer, under the center */
@@ -529,7 +534,7 @@ button.csess{align-items:flex-start;text-align:left}
 .gitfile .mark{margin-left:0;flex:none}
 button.gitfile{padding:2px 12px}button.tpick{padding:3px 12px}
 /* diagrams list (over the map) */
-#crumbs button.dtoggle{color:var(--muted);background:none;border:0;border-right:1px solid var(--line);border-radius:0;padding:0 8px 0 0;margin-right:8px;font-size:var(--fs-m)}
+#crumbs button.dtoggle{display:inline-flex;align-items:center;color:var(--muted);background:none;border:0;border-right:1px solid var(--line);border-radius:0;padding:0 8px 0 0;margin-right:8px;font-size:var(--fs-m)}
 #crumbs button.dtoggle:hover,#crumbs button.dtoggle.on{color:var(--accent)}
 /* uncommitted changes reach diagrams: the same amber as a changed box, orange while the agent edits */
 .dchg{display:inline-block;min-width:16px;height:16px;padding:0 4px;margin-left:6px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--warn) 22%,transparent);color:var(--warn);font-size:var(--fs-xs);font-weight:600;line-height:16px;text-align:center;vertical-align:1px}
@@ -611,7 +616,7 @@ header .projmenu{top:calc(100% + 2px);left:50%;transform:translateX(-50%);width:
 .gitpane > *{flex:none}.gitpane > .graph{flex:1 1 0;min-height:180px;overflow-y:auto;margin-bottom:2px}
 .gcard{margin:0 8px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--card)}
 .gbline{display:flex;align-items:center;gap:6px;min-width:0}
-.gbname{font-weight:500;font-size:var(--fs-m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.gbname{font-weight:500;font-size:var(--fs-m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}.gbname .gbico{vertical-align:-2px;margin-right:5px;color:var(--icon)}
 .gup{color:var(--muted);font-size:var(--fs-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .gbline .chip-s,.gbline button{flex:none}
 .chip-s{font-size:var(--fs-xs);padding:0 6px;border-radius:var(--r-pill);background:var(--btn);color:var(--muted);white-space:nowrap}

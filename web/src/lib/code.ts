@@ -1,6 +1,7 @@
 // Code on the page: syntax colors, line by line, and diffs as rows.
 
 import hljs from "highlight.js/lib/core";
+import { iconSvg } from "./icons";
 import rust from "highlight.js/lib/languages/rust";
 import typescript from "highlight.js/lib/languages/typescript";
 import javascript from "highlight.js/lib/languages/javascript";
@@ -77,7 +78,7 @@ export function parsePatch(patch: string): { path: string; rows: DiffRow[] }[] {
 }
 
 // A code block with a copy button in its corner (Chat handles the click).
-const COPY_ICON = `<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="4.5" y="4.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor"/><path d="M2.5 9.5v-6a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor"/></svg>`;
+const COPY_ICON = iconSvg("copy", 14);
 const copyable = (pre: string) => `<div class=cblock>${pre}<button class=copy type=button title="Copy" aria-label="Copy">${COPY_ICON}</button></div>`;
 
 /** The text a copy button stands for, if the click landed on one. */

@@ -10,6 +10,7 @@
   import type { Project } from "../lib/projects.svelte";
   import type { TrackedMr } from "../lib/types";
   import Tab from "./ui/Tab.svelte";
+  import Icon from "./ui/Icon.svelte";
 
   let { p, compact = false, onpick, onall }: { p: Project; compact?: boolean; onpick: (m: TrackedMr) => void; onall?: () => void } = $props();
 
@@ -137,7 +138,7 @@
         style:transform={drag && offset(i) ? `translateY(${offset(i)}px)` : null}
         onpointerdown={(e) => down(e, r)} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={(e) => keys(e, r, i)}
         ondblclick={() => onpick(m)} onclick={() => compact && onpick(m)} title={tip(m, r)} style:--depth={Math.min(r.depth, 4)}>
-        {#if !compact}<span class="mrgrip" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M4 2h2v2H4zM7 2h2v2H7zM4 5h2v2H4zM7 5h2v2H7zM4 8h2v2H4zM7 8h2v2H7z" /></svg></span>{/if}
+        {#if !compact}<span class="mrgrip" aria-hidden="true"><Icon name="grip-vertical" size={14} /></span>{/if}
         <span class="mrmain">
           {#if r.depth}<span class="mrel" aria-hidden="true"></span>{/if}
           <span class="mrref">{m.ref}</span><span class="mrtitle">{bare(m.title)}</span>
@@ -165,5 +166,5 @@
   </div>
   <!-- compact: all of them in a tab, as the list's quiet last line -->
   {#if compact && onall && list.length}<button class="mrall" onclick={onall} title="All of them in a tab, with your order and where each stands">
-    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M7.5 1.5h3v3M10.5 1.5 6 6M9.5 7.5v2a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h2" /></svg>Open all in a tab</button>{/if}
+    <Icon name="square-arrow-out-up-right" size={12} />Open all in a tab</button>{/if}
 </div>

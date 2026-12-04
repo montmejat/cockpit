@@ -7,6 +7,7 @@
   // that clips (a panel with hidden overflow). `text`, `tip`, `note` (at its right end) and `dot` say how an option shows; the
   // trigger has a dot when another option than the current one does.
   import { tick } from "svelte";
+  import Icon from "./Icon.svelte";
   let { value, options, label, onpick, up = false, floating = false, text = (o) => o, tip, dot, note }: {
     value: T; options: readonly T[]; label: string; onpick: (v: T) => void; up?: boolean; floating?: boolean;
     text?: (o: T) => string; tip?: (o: T) => string; note?: (o: T) => string; dot?: (o: T) => boolean;
@@ -45,7 +46,7 @@
 <span class="menu" bind:this={root}>
   <button type="button" class="mtrig" class:on={open} bind:this={trig} title={label} aria-haspopup="listbox" aria-expanded={open}
     onclick={() => (open ? close(false) : show())} onkeydown={trigKeys}>
-    <span class="mpick">{text(value)}</span><svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" /></svg>{#if dot && options.some((o) => o !== value && dot(o))}<span class="mdot"></span>{/if}
+    <span class="mpick">{text(value)}</span><Icon name="chevron-down" size={12} class="chev" />{#if dot && options.some((o) => o !== value && dot(o))}<span class="mdot"></span>{/if}
   </button>
   {#if open}
     <div class="pop mlist" class:up class:floating style={at} bind:this={list} role="listbox" tabindex="-1" aria-label={label} onkeydown={listKeys}>

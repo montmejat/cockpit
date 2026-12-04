@@ -172,9 +172,7 @@
         </Tab>
       {/each}
     </div>
-    <IconButton label="New tab: a new conversation" onclick={() => api.post("api/chat/new")}>
-      <path d="M8.5 4v9M4 8.5h9" />
-    </IconButton>
+    <IconButton label="New tab: a new conversation" icon="plus" onclick={() => api.post("api/chat/new")} />
   </div>
   {#each shown as id, i (id)}
     {#if i > 0}<div class="csplit" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click for the same height" onpointerdown={(e) => resize(e, i)} ondblclick={() => even(i)}></div>{/if}

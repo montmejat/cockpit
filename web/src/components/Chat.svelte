@@ -12,6 +12,7 @@
   import { viewing } from "../lib/viewing";
   import { chatAttach, chatDraft, chatFocus, copyRev, openCopyDiff, openFile, S, type ChatAttached } from "../lib/state.svelte";
   import type { ChatAgent, ChatCopy, ChatItem, ChatSession, Usage } from "../lib/types";
+  import Icon from "./ui/Icon.svelte";
   import IconButton from "./ui/IconButton.svelte";
   import { crisp } from "../lib/crisp";
   import Tab from "./ui/Tab.svelte";
@@ -303,7 +304,7 @@
 
 <svelte:window onpointerdown={unpin} onkeydown={(e) => { if (e.key === "Escape") { pinned = false; list = null; } }} />
 
-{#snippet copyMark()}<svg class="ccopyi" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3.5 3.5v5M3.5 7.5c0-2.5 5-1 5-3M4.5 2.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0M4.5 9.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0M9.5 3.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0" /></svg>{/snippet}
+{#snippet copyMark()}<Icon name="git-branch" size={12} class="ccopyi" />{/snippet}
 
 <section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onfocusin={() => (chatFocus.pane = pane)}>
   <div class="ctools">
@@ -313,16 +314,10 @@
     <span class="grow"></span>
     <span class="chist" bind:this={titleEl}>
       {#if others.length}<span class="cagents" class:asking={othersAsking > 0} title={othersAsking ? `${othersAsking} with no tab waiting for you` : `${others.length} more working, with no tab`}>{#if othersAsking}!{:else}<span class="spin"></span>{/if}{others.length}</span>{/if}
-      <IconButton label="History: your conversations in this project" on={!!list} onclick={showList}>
-        <path d="M3.84 5.58A5.5 5.5 0 1 1 3 8.5M3.5 2.5v3h3M8.5 5.5V9l2 1.5" />
-      </IconButton>
+      <IconButton label="History: your conversations in this project" icon="history" on={!!list} onclick={showList} />
     </span>
-    <IconButton label="Split: another chat below, in this tab" onclick={() => post("split")}>
-      <rect x="3.5" y="3.5" width="10" height="10" rx="1.5" /><path d="M3.5 8.5h10" />
-    </IconButton>
-    {#if closable}<IconButton label="Close this pane (its conversation stays in the history, and keeps working if it is)" onclick={() => post("close")}>
-      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-    </IconButton>{/if}
+    <IconButton label="Split: another chat below, in this tab" icon="rows-2" onclick={() => post("split")} />
+    {#if closable}<IconButton label="Close this pane (its conversation stays in the history, and keeps working if it is)" icon="x" onclick={() => post("close")} />{/if}
   </div>
   {#if list}
     <!-- the frame (rounded, shadowed) doesn't scroll; the box inside it does, with square corners:
@@ -349,7 +344,7 @@
           {#if s.busy || s.asking}<span class="cstate" class:asking={s.asking}>{#if s.asking}!{:else}<span class="spin"></span>{/if}</span>{/if}
           {#if !s.busy && !agents.some((a) => a.session === s.id && a.tab != null)}
             <button class="cdel" onclick={() => remove(s.id)} title="Delete this conversation for good (Claude Code's copy too)" aria-label="Delete this conversation">
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M1.5 3.5h9M4.5 3.5v-2h3v2M2.5 3.5l.5 7h6l.5-7" /></svg></button>
+              <Icon name="trash-2" size={12} /></button>
           {/if}
         </div>
       {/each}
@@ -446,9 +441,9 @@
       onkeydown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } else if (e.key === "Backspace" && !text && attached.length) { e.preventDefault(); attached = attached.slice(0, -1); } }}></textarea>
       {#if attached.length || shownView || offeredView}
       <div class="cchips pending">
-        {#if shownView}<span class="cchip cview" title={"Sent with your message, so the agent knows what \"this\" is:\n\n" + shownView.text.split("\n").slice(1).join("\n")}>{shownView.label}<button type="button" title="Don't send it" aria-label="Don't send what's open" onclick={() => (skipView = shownView!.key)}><svg viewBox="0 0 8 8" width="8" height="8" aria-hidden="true"><path d="M2.5 2.5l3 3M5.5 2.5l-3 3" /></svg></button></span>
+        {#if shownView}<span class="cchip cview" title={"Sent with your message, so the agent knows what \"this\" is:\n\n" + shownView.text.split("\n").slice(1).join("\n")}>{shownView.label}<button type="button" title="Don't send it" aria-label="Don't send what's open" onclick={() => (skipView = shownView!.key)}><Icon name="x" size={10} /></button></span>
         {:else if offeredView}<button type="button" class="cchip cadd" title="Send what's open with your message" onclick={() => { skipView = ""; sentView = ""; }}>+ {offeredView.label}</button>{/if}
-        {#each attached as a, i (a.label)}<span class="cchip" class:bad={a.bad} title={a.text.length > 1500 ? a.text.slice(0, 1500) + "\n…" : a.text}>{a.label}<button type="button" title="Remove" aria-label="Remove" onclick={() => (attached = attached.filter((_, j) => j !== i))}><svg viewBox="0 0 8 8" width="8" height="8" aria-hidden="true"><path d="M2.5 2.5l3 3M5.5 2.5l-3 3" /></svg></button></span>{/each}
+        {#each attached as a, i (a.label)}<span class="cchip" class:bad={a.bad} title={a.text.length > 1500 ? a.text.slice(0, 1500) + "\n…" : a.text}>{a.label}<button type="button" title="Remove" aria-label="Remove" onclick={() => (attached = attached.filter((_, j) => j !== i))}><Icon name="x" size={10} /></button></span>{/each}
       </div>
       {/if}
     </div>
@@ -490,11 +485,11 @@
            (a message typed mid-turn reaches the agent while it works) -->
       {#if busy && !text.trim() && !images.length}
         <button type="button" class="csend stop" onclick={() => post("stop")} title="Stop the agent" aria-label="Stop the agent">
-          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1" /></svg>
+          <Icon name="square" size={10} fill />
         </button>
       {:else}
         <button type="submit" class="csend" disabled={!text.trim() && !images.length} title="Send (Enter)" aria-label="Send">
-          <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M7 12V3M3 7l4-4 4 4" /></svg>
+          <Icon name="arrow-up" size={16} weight={2} />
         </button>
       {/if}
     </div>
