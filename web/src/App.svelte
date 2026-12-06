@@ -20,16 +20,19 @@
   import { byId, homeOf, M, openCommit, openDiagram, openFile, openGuardrails, openMrs, showChat, showProject, ui, cur, mapTab, saveTabs, toggleChat, toggleHelp } from "./lib/state.svelte";
   import { projects } from "./lib/projects.svelte";
   import Grip, { savedWidth } from "./components/Grip.svelte";
+  import Specimen from "./components/Specimen.svelte";
   import { api } from "./lib/code";
   import { tick } from "svelte";
 
   let rightWidth = $state(savedWidth("cockpit-right-width", 390, 280));
-  let term: Terminal;
+  let term = $state<Terminal>();
   let palette: Palette;
 
   // Links can open a tab directly: ?tab=git, ?panel=features|tests, ?file=path[&line=n],
   // ?commit=sha, ?at=diagram[&box=node], or the hash the page keeps (#f=path, #c=sha, #diagram).
   const Q = new URLSearchParams(location.search), H = decodeURIComponent(location.hash.slice(1));
+  // ?specimen: every piece of the look on one page (components/Specimen.svelte), instead of the panes
+  const specimen = Q.has("specimen");
   if (Q.get("tab") === "git" || Q.get("tab") === "files" || Q.get("tab") === "project") ui.side = Q.get("tab") as "git" | "files" | "project";
   if (Q.get("panel") === "features" || Q.get("panel") === "tests") showProject(Q.get("panel") as "features" | "tests");
   if (Q.get("file") || Q.get("diff")) openFile((Q.get("file") || Q.get("diff"))!, Q.get("line") ? +Q.get("line")! : undefined);
@@ -103,6 +106,7 @@
 <Tooltips />
 {#if M.cockpit && !M.cockpit.release}<SelfFix />{/if}
 <Header ontoggleterm={() => term?.toggle(true)} />
+{#if specimen}<Specimen />{:else}
 <main>
   <Sidebar />
   <section id="center">
@@ -119,3 +123,4 @@
     <Chats hidden={!ui.right} onactivity={(ask) => { if (ask) showChat(); }} />
   </aside>
 </main>
+{/if}

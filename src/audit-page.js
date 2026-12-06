@@ -5,15 +5,17 @@
 // scale, the next one up (2 at 1.25), and shrinks its picture to S. So:
 //   - a layer (a scrolling box, a transformed one) is drawn without resampling when it sits on
 //     WebKit's grid (multiples of 1/D CSS px);
-//   - a line or an icon's edge lands on a screen pixel only when it's on both grids (multiples of
-//     1/D and of 1/S: every 4 CSS px at 1.25, every 1 at 1, every 0.5 at 2). Off it, a 1px line is
-//     spread over two pixels, each half grey.
+//   - WebKit paints a border or a background snapped to its own pixels, which GTK then scales by
+//     S/D: a line lands on a screen pixel only when its snapped place is on the screen's grid too
+//     (every 4 CSS px at 1.25; always at 1x and 2x). Off it, a 1px line is spread over two pixels,
+//     each half grey. Icons are snapped the same way.
 // Returns {rule: {element: {n, detail}}}: how often each element breaks each rule, with one example.
 function cockpitAudit(S) {
   const D = devicePixelRatio, EPS = 0.02;
   const whole = (v) => Math.abs(v - Math.round(v)) < EPS;
   const onDev = (x) => whole(x * D);
-  const onScreen = (x) => whole(x * D) && whole(x * S);
+  // WebKit paints borders and backgrounds snapped to its own pixels; then GTK scales those by S/D.
+  const onScreen = (x) => whole((Math.round(x * D) / D) * S);
   const at = (x) => `${+x.toFixed(2)}${S !== 1 ? ` (${+(x * S).toFixed(2)} on screen)` : ""}`;
   const out = {};
   let checked = 0;
@@ -83,11 +85,9 @@ function cockpitAudit(S) {
     if (el.textContent.trim() && ((s.filter && s.filter !== "none") || (s.webkitBackdropFilter && s.webkitBackdropFilter !== "none") || (s.backdropFilter && s.backdropFilter !== "none")))
       add("text-in-scaled-layer", el, `filter: ${s.filter !== "none" ? s.filter : s.backdropFilter || s.webkitBackdropFilter}`);
 
-    // Icons: on the screen's grid, at a whole size.
-    if (el.tagName.toLowerCase() === "svg" && el.classList.contains("icon")) {
-      if (!onScreen(r.left) || !onScreen(r.top)) add("icon-off-grid", el, `at ${at(r.left)}, ${at(r.top)}`);
-      if (!whole(r.width) || !whole(r.height)) add("icon-size", el, `${+r.width.toFixed(2)}×${+r.height.toFixed(2)}`);
-    }
+    // Icons at a whole size (WebKit snaps where they're drawn, not how big).
+    if (el.tagName.toLowerCase() === "svg" && el.classList.contains("icon") && (!whole(r.width) || !whole(r.height)))
+      add("icon-size", el, `${+r.width.toFixed(2)}×${+r.height.toFixed(2)}`);
 
     // Text: whole font sizes, and nothing cut off without an ellipsis.
     if (ownText(el)) {

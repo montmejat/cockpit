@@ -45,7 +45,7 @@
     const el = document.createElement("div");
     el.className = "tview"; el.hidden = true;
     tbody.append(el);
-    const term = new XTerm({ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12.5, lineHeight: 1.2, cursorBlink: true, scrollback: 5000, theme: theme(), allowProposedApi: true });
+    const term = new XTerm({ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 13, lineHeight: 1.2, cursorBlink: true, scrollback: 5000, theme: theme(), allowProposedApi: true });
     const fit = new FitAddon();
     term.loadAddon(fit);
     const ws = new WebSocket(wsUrl("api/term/ws?id=" + encodeURIComponent(meta.id)));

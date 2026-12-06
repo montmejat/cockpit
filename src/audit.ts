@@ -1,5 +1,5 @@
 // What will look broken on the owner's screens, found in WebKitGTK at each of their scales: lines
-// between pixels, blurry layers, icons off the grid, fractional font sizes, cut-off text. Each scene
+// between pixels, blurry layers, icons of a fractional size, fractional font sizes, cut-off text. Each scene
 // of .cockpit/checks/scenes.mjs is opened on a screen of its own (screen.ts) and measured there
 // (audit-page.js).
 //   npm run -s audit -- [project dir] [--scales 1,1.25] [--scenes home,git] [--dark] [--shots dir] [--json] [--no-build]
@@ -21,7 +21,6 @@ export const RULES: Record<string, string> = {
   "line-width": "lines of a fractional width",
   "layer-off-grid": "scrolling or moved boxes off WebKit's pixel grid: resampled, their text blurs",
   "text-in-scaled-layer": "text in a scaled, rotated or filtered layer: resampled",
-  "icon-off-grid": "icons that don't start on a screen pixel: their lines smear",
   "icon-size": "icons of a fractional size",
   "font-size": "text at a fractional font size",
   "text-clipped": "text cut off without an ellipsis",

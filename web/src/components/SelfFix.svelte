@@ -12,6 +12,7 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { api } from "../lib/code";
+  import { screenScale } from "../lib/crisp";
   import { S, ui } from "../lib/state.svelte";
   import Chats from "./Chats.svelte";
   import Icon from "./ui/Icon.svelte";
@@ -104,7 +105,7 @@
       const image = await picture();
       await api.post(BASE.replace("chat/", "send"), {
         note, image, marks,
-        view: { project: S.workspace?.name ?? S.project, width: innerWidth, height: innerHeight, scale: devicePixelRatio, agent: navigator.userAgent, tab: ui.side },
+        view: { project: S.workspace?.name ?? S.project, width: innerWidth, height: innerHeight, scale: screenScale(), agent: navigator.userAgent, tab: ui.side },
       });
       stopPen();
     } catch (e) {

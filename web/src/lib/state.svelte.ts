@@ -25,9 +25,10 @@ export interface Desktop {
   clipboardImage?(): Promise<{ media: string; data: string } | null>;
   snapshot?(): Promise<{ media: "image/png"; data: string } | { error: string }>; // what the window shows, in device pixels (not in apps built before it)
   fileImage?(uri: string): Promise<{ media: string; data: string } | null>; // an image file dropped (file:// URI or path), as PNG
+  screenScale?(): Promise<number>; // the screen's scale (1.25 at 125%), not WebKit's devicePixelRatio (2 there) (not in apps built before it)
 
 }
-declare global { interface Window { INIT: Live & { terminals: TermMeta[] }; cockpitDesktop?: Desktop } }
+declare global { interface Window { INIT: Live & { terminals: TermMeta[] }; cockpitDesktop?: Desktop; cockpitScreenScale?: number } }
 
 const boot = window.INIT;
 export const initialTerminals: TermMeta[] = boot.terminals ?? [];

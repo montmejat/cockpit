@@ -6,7 +6,6 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import { connectLive } from "./lib/state.svelte";
 import { applyAccent } from "./lib/desktop";
-import { auditCrisp } from "./lib/crisp";
 
 applyAccent();
 connectLive();
@@ -15,4 +14,3 @@ connectLive();
 addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
 addEventListener("drop", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
 mount(App, { target: document.getElementById("app")! });
-if (import.meta.env.DEV) auditCrisp();

@@ -69,7 +69,13 @@ Inspect Element to the right-click menu. Everything is bundled, so it works offl
 by piece, and the UI later once it stops changing.
 
 Working on the page: `npm run dev:web` rebuilds it on every change; reload to see it (Ctrl+R or
-F5 in the desktop app).
+F5 in the desktop app). `?specimen` in the page's link shows every piece of the look on one page
+(tokens, icons, the shared pieces, every button style). `npm run shot:webkit -- <dir> --scale 1.25`
+takes a picture of the page in WebKitGTK on a screen of that scale (a headless GNOME Shell of its
+own: at 1.25 WebKit draws at 2x and GTK shrinks it, which only a real screen shows), and
+`npm run audit` measures every scene of `.cockpit/checks/scenes.mjs` at 1x and 1.25x: lines between
+screen pixels, blurry layers, fractional sizes. Both need `gnome-shell` and WebKitGTK 6; where
+WebKit's sandbox can't start (Ubuntu 24.04), run them with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`.
 
 ### Releases
 

@@ -62,6 +62,7 @@ const BRIDGE: &str = r#"(() => {
     clipboardImage: () => call("clipboard_image"),
     fileImage: (uri) => call("file_image", { uri }),
     snapshot: () => call("snapshot"),
+    screenScale: () => call("screen_scale"),
   };
 })();"#;
 
@@ -361,6 +362,18 @@ fn run(project: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The window's screen scale: GTK's surface scale (fractional), not the widget's whole one.
+fn screen_scale(win: &adw::ApplicationWindow) -> f64 {
+    win.surface().map(|s| s.property::<f64>("scale")).unwrap_or(1.0)
+}
+
+/// Tell the page the screen's scale changed (web/src/lib/crisp.ts listens).
+fn tell_scale(ui: &Ui) {
+    if !trusted(&ui.view) { return }
+    let js = format!("window.dispatchEvent(new CustomEvent('cockpit-screen-scale', {{ detail: {} }}))", screen_scale(&ui.win));
+    ui.view.evaluate_javascript(&js, None, None, None::<&gio::Cancellable>, |_| {});
+}
+
 // ---- The page's calls (window.cockpitDesktop) ---------------------------------------------------
 
 /// Only the cockpit page (from its local server) and the loading page may drive the window.
@@ -376,6 +389,9 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
     let win = &ui.win;
     match msg["cmd"].as_str().unwrap_or("") {
         "state" => answer(serde_json::json!({ "maximized": win.is_maximized(), "fullscreen": win.is_fullscreen() })),
+        // The screen's scale (1.25 at 125%). The page's devicePixelRatio is WebKit's, the next whole
+        // one (2), which GTK shrinks to this: lines land on screen pixels on this one's grid (crisp.ts).
+        "screen_scale" => answer(screen_scale(win).into()),
         "minimize" => { win.minimize(); answer(true.into()) }
         "toggle_maximize" => {
             if win.is_maximized() { win.unmaximize() } else { win.maximize() }
@@ -684,6 +700,14 @@ fn build(app: &adw::Application) {
         glib::Propagation::Proceed
     });
     win.connect_maximized_notify(geometry::save);
+    // The screen's scale changes (another monitor, or GNOME's settings): the page re-snaps its lines.
+    win.connect_realize(|w| {
+        if let Some(surface) = w.surface() {
+            surface.connect_notify_local(Some("scale"), |_, _| {
+                if let Some(ui) = ui() { tell_scale(&ui) }
+            });
+        }
+    });
     notify::watch(&win);
 
     show_loading(&shared);

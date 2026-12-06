@@ -68,11 +68,23 @@ os.environ["WAYLAND_DISPLAY"] = "shot"
 os.environ["GDK_BACKEND"] = "wayland"
 os.environ.pop("DISPLAY", None)
 import gi
-gi.require_version("Gtk", "4.0"); gi.require_version("WebKit", "6.0")
-from gi.repository import Gtk, WebKit
+gi.require_version("Gtk", "4.0"); gi.require_version("WebKit", "6.0"); gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Gtk, WebKit, GdkPixbuf
 
 results, errors = [], []
 app = Gtk.Application()
+
+def blank(path):
+    """A picture of one flat colour: the view hadn't drawn yet."""
+    try: pb = GdkPixbuf.Pixbuf.new_from_file(path)
+    except GLib.Error: return True
+    data, n, stride = pb.get_pixels(), pb.get_n_channels(), pb.get_rowstride()
+    first = data[0:3]
+    for y in range(0, pb.get_height(), 7):
+        row = y * stride
+        for x in range(0, pb.get_width(), 7):
+            if data[row + x * n: row + x * n + 3] != first: return False
+    return True
 
 def scenes():
     """The run, one step at a time: each yield is something to do, and gets its answer back."""
@@ -92,7 +104,12 @@ def scenes():
             if isinstance(got, Exception): rec["errors"].append(f"audit: {got}")
             else: rec["audit"] = json.loads(got)
         if sc.get("out"):
-            yield ("grab", sc["out"])
+            # the first frame of a new view can still be blank: take it again until the page shows
+            for _ in range(10):
+                yield ("grab", sc["out"])
+                if not blank(sc["out"]): break
+                yield ("wait", 500)
+            else: rec["errors"].append("the picture stayed blank")
             rec["out"] = sc["out"]
         results.append(rec)
 
@@ -119,7 +136,11 @@ def activate(app):
         elif kind == "load":
             # each scene in a new view with storage of its own: the page keeps its tabs and panes in
             # localStorage, so one scene would open with the last one's
-            view = WebKit.WebView(network_session=WebKit.NetworkSession.new_ephemeral())
+            # the screen's scale, as the desktop app tells it (web/src/lib/crisp.ts)
+            content = WebKit.UserContentManager()
+            content.add_script(WebKit.UserScript(f"window.cockpitScreenScale = {scale};", WebKit.UserContentInjectedFrames.TOP_FRAME,
+                                                 WebKit.UserScriptInjectionTime.START, None, None))
+            view = WebKit.WebView(network_session=WebKit.NetworkSession.new_ephemeral(), user_content_manager=content)
             view.connect("load-changed", loaded)
             win.set_child(view)
             loading[:] = [1]

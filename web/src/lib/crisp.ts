@@ -1,84 +1,48 @@
-// Keeping text sharp. WebKitGTK draws a scrolling box (overflow:auto/scroll) into its own layer;
-// when that box starts between two device pixels, is a fractional number of them wide or tall, or
-// is scrolled by a fraction of one (every odd CSS pixel at 1.25x), the layer is resampled and every
-// line of text in it comes out blurry. Pane splits (flex weights), dragged widths and percent
-// sizes all leave such fractions, so two guards:
-//   - `use:crisp` on a box that scrolls and floats (popovers, lists): it puts the box's corner, size
-//     and scroll offset on the device-pixel grid whenever it, its content or what it sits in changes.
-//   - `auditCrisp()` (dev builds, see main.ts): warns once per element about any scrolling box
-//     that starts off the grid, so a new one gets caught while it's being made.
-// Sizes set from pointer drags should go through `px()`.
+// Keeping lines and text sharp on the owner's screen, at 1x and at 1.25x.
+//
+// Two scales are at work. WebKitGTK renders at a whole scale, devicePixelRatio (D): 1, or 2 on a
+// screen at 1.25. GTK then shrinks that picture to the screen's own scale (S, 1.25), which the
+// desktop app tells the page (screenScale). So:
+//   - a layer WebKit draws apart (a scrolling box) is resampled, and its text blurs, unless it sits
+//     on WebKit's grid: multiples of 1/D CSS px (px());
+//   - a 1px line lands on a screen pixel only on both grids: every lineStep() CSS px (1 at 1x,
+//     4 at 1.25x, 0.5 at 2x). Off it, it's drawn as two half-grey pixels.
+// The fixed frame (header, bars) is laid out on that grid in app.css (heights that are multiples
+// of 4, lines drawn outside the boxes); widths that come from the window or a drag go through
+// onLine(). npm run audit measures all of it in WebKitGTK, scene by scene.
 
-/** A length rounded to whole device pixels. */
+/** A length rounded to whole device pixels (WebKit's grid). */
 export const px = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio;
 
-const off = (v: number) => Math.abs(px(v) - v) > 0.01;
+let screen = window.cockpitScreenScale ?? devicePixelRatio;
 
-/** The smallest scroll step (CSS px) that moves by whole device pixels: 1 at 1x and 2x, 4 at 1.25x, 2 at 1.5x. */
-const scrollStep = () => {
-  for (let n = 1; n <= 8; n++) if (Math.abs(n * devicePixelRatio - Math.round(n * devicePixelRatio)) < 0.01) return n;
+/** The screen's scale: the desktop app's (1.25 at 125%), else the browser's devicePixelRatio. */
+export const screenScale = () => screen;
+
+function setScreen(s: unknown) {
+  if (typeof s !== "number" || !(s > 0) || Math.abs(s - screen) < 0.001) return;
+  screen = s;
+  dispatchEvent(new Event("cockpit-grid"));
+}
+addEventListener("cockpit-screen-scale", (e) => setScreen((e as CustomEvent).detail));
+window.cockpitDesktop?.screenScale?.().then(setScreen, () => {});
+
+/** The smallest CSS length on both grids: where a line starts on a whole screen pixel. */
+export function lineStep() {
+  const D = devicePixelRatio;
+  for (let n = 1; n <= 32; n++) {
+    const x = n / D;
+    if (Math.abs(x * screen - Math.round(x * screen)) < 0.01) return x;
+  }
   return 1;
-};
-
-/** Svelte action: keep this element's whole box on device pixels: its top-left corner, its width
- *  and height (the layer is resampled when its size is fractional too), and, once a scroll stops,
- *  how far it is scrolled (WebKit scrolls in CSS pixels, which at a fractional scale such as 1.25x
- *  land between device pixels). */
-export function crisp(el: HTMLElement) {
-  let raf = 0, idle = 0;
-  const snap = () => {
-    raf = 0;
-    el.style.translate = el.style.width = el.style.height = "";
-    const r = el.getBoundingClientRect();
-    const dx = px(r.left) - r.left, dy = px(r.top) - r.top;
-    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) el.style.translate = `${dx}px ${dy}px`;
-    // border-box sizes, so the box keeps its content; content changes re-run this (below)
-    if (off(r.width)) el.style.width = `${px(r.width)}px`;
-    if (off(r.height)) el.style.height = `${px(r.height)}px`;
-  };
-  const later = () => { if (!raf) raf = requestAnimationFrame(snap); };
-  const settle = () => {
-    clearTimeout(idle);
-    idle = window.setTimeout(() => {
-      const n = scrollStep(), y = Math.round(el.scrollTop / n) * n, x = Math.round(el.scrollLeft / n) * n;
-      if (y !== el.scrollTop || x !== el.scrollLeft) el.scrollTo({ top: y, left: x, behavior: "instant" });
-    }, 120);
-  };
-  const ro = new ResizeObserver(later);
-  ro.observe(el);
-  if (el.offsetParent) ro.observe(el.offsetParent);
-  // a fixed width/height no longer follows the content: what's in it changing re-measures it
-  const mo = new MutationObserver(later);
-  mo.observe(el, { subtree: true, childList: true, characterData: true });
-  el.addEventListener("scroll", settle, { passive: true });
-  addEventListener("resize", later);
-  snap();
-  return {
-    destroy() {
-      ro.disconnect(); mo.disconnect(); el.removeEventListener("scroll", settle);
-      removeEventListener("resize", later); cancelAnimationFrame(raf); clearTimeout(idle);
-    },
-  };
 }
 
-/** Dev check: warn about scrolling boxes that start between device pixels. */
-export function auditCrisp() {
-  const seen = new WeakSet<Element>();
-  let t = 0;
-  const run = () => {
-    t = 0;
-    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
-      if (seen.has(el) || el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth) continue;
-      const s = getComputedStyle(el);
-      if (!/auto|scroll/.test(s.overflow + s.overflowX + s.overflowY)) continue;
-      const r = el.getBoundingClientRect();
-      if (!r.width || !(off(r.left) || off(r.top))) continue;
-      seen.add(el);
-      console.warn(`[crisp] scrolling box off the pixel grid (${r.left.toFixed(2)}, ${r.top.toFixed(2)}): its text will be blurry. Add use:crisp or round what sizes it.`, el);
-    }
-  };
-  const later = () => { clearTimeout(t); t = window.setTimeout(run, 500); };
-  new MutationObserver(later).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class"] });
-  addEventListener("resize", later);
-  later();
+/** `v` moved to the nearest place a line can start on a screen pixel. */
+export const onLine = (v: number) => { const s = lineStep(); return Math.round(v / s) * s; };
+
+/** Calls `f` when the grid changes: the screen's scale (another monitor) or the window's size. */
+export function onGridChange(f: () => void) {
+  addEventListener("cockpit-grid", f);
+  addEventListener("resize", f);
+  return () => { removeEventListener("cockpit-grid", f); removeEventListener("resize", f); };
 }

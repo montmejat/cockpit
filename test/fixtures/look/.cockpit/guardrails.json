@@ -1,0 +1,114 @@
+{
+  "checks": [
+    { "id": "types-server", "name": "Server types", "run": "npm run -s check" },
+    { "id": "types-ui", "name": "Page types", "run": "./node_modules/.bin/svelte-check --tsconfig web/tsconfig.json --threshold error --output human" },
+    { "id": "build-page", "name": "Page builds", "run": "npm run -s build 2>&1 | grep -v 'chunk' | tail -5" },
+    { "id": "desktop", "name": "Desktop app builds", "run": "cd desktop && cargo build --release --quiet", "timeout": 600 },
+    { "id": "boundaries", "name": "Page/server boundary", "run": "node .cockpit/checks/boundaries.mjs", "timeout": 30 },
+    { "id": "style-tokens", "name": "Style tokens", "run": "node .cockpit/checks/style.mjs", "timeout": 30 },
+    { "id": "dialogs", "name": "No browser dialogs", "run": "node .cockpit/checks/dialogs.mjs", "timeout": 30 },
+    { "id": "gated", "name": "Servers gated", "run": "node .cockpit/checks/gated.mjs", "timeout": 30 },
+    { "id": "sync-calls", "name": "No new sync commands", "run": "node .cockpit/checks/sync-calls.mjs", "timeout": 30 },
+    { "id": "pieces", "name": "Shared UI pieces", "run": "node .cockpit/checks/pieces.mjs", "timeout": 30 },
+    { "id": "icons", "name": "One icon set", "run": "node .cockpit/checks/icons.mjs", "timeout": 30 },
+    { "id": "workspace", "name": "Workspace pages", "run": "node --import tsx .cockpit/checks/workspace.mjs", "timeout": 180 },
+    { "id": "tests", "name": "Tests", "run": "out=$(npm test 2>&1); s=$?; echo \"$out\" | grep -E -A12 '^not ok' | head -60; echo \"$out\" | grep -E '^# (pass|fail)'; exit $s", "timeout": 120 }
+  ],
+  "rules": [
+    {
+      "id": "one-icon-set", "layer": "static", "checks": ["icons"], "since": "2026-12-04",
+      "rule": "Every icon is a Lucide icon from web/src/lib/icons.ts, drawn by <Icon> (components/ui/Icon.svelte) or iconSvg(), at one line weight (1.25px at any size); no hand-drawn <svg> icons. Spinners are the .spin rule, turned by its gradient angle, never a rotated box",
+      "why": "the hand-drawn icons each had their own grid and weight: at 16px the 1px rings broke into grey bits and the set looked cheap; the spinner, a rotated 12px layer, came out lumpy in WebKitGTK"
+    },
+    {
+      "id": "server-gated", "layer": "design", "checks": ["gated", "tests"], "since": "2026-11-22",
+      "rule": "Every route and WebSocket of the server goes through auth.check (src/auth.ts): servers are made only by gatedServer() (src/http.ts), which puts the gate before every request and upgrade",
+      "why": "a shell and an agent sit behind the server; checking Origin against Host alone let any site that points its name at 127.0.0.1 (DNS rebinding) in, and --host 0.0.0.0 had no login. The WebSocket check used to be written by hand in each server"
+    },
+    {
+      "id": "server-not-blocked", "layer": "static", "checks": ["sync-calls"], "since": "2026-11-22",
+      "rule": "The server doesn't run child processes synchronously: git goes through src/git.ts (async), other tools through execFile. The places that still do are listed in .cockpit/checks/sync-calls.mjs, each with why, and may only shrink",
+      "why": "the live state ran ~10 git commands one after another on every change; on a large repo that froze the terminals, the chat stream and the language servers, which share the server's one thread"
+    },
+    {
+      "id": "page-type-checked", "layer": "static", "checks": ["types-ui"], "since": "2026-11-18",
+      "rule": "The page (web/) is type-checked like the server, with svelte-check",
+      "why": "npm run check only covered src/; 13 errors had piled up in the page, some hiding real mistakes. svelte-check is a local dev dependency on TypeScript 6 (7 sits beside it as @typescript/native for the server check). Through npx it brought its own svelte and reported false errors; its --tsgo mode passed a planted error"
+    },
+    {
+      "id": "state-generic", "layer": "static", "checks": ["types-ui"], "since": "2026-11-18",
+      "rule": "Nullable state is typed with the generic: $state<T | null>(null)",
+      "why": "let x: T | null = $state(null) makes TypeScript narrow x to never, so every use of it goes unchecked"
+    },
+    {
+      "id": "page-server-apart", "layer": "static", "checks": ["boundaries"], "since": "2026-11-18",
+      "rule": "web/ and src/ never import each other; shapes they share go in web/src/lib/types.ts",
+      "why": "the page is bundled for the browser and the server runs on node: code crossing over breaks one of them"
+    },
+    {
+      "id": "desktop-builds", "layer": "static", "checks": ["desktop"], "since": "2026-11-18",
+      "rule": "The GTK desktop window builds with every change to it",
+      "why": "it is Rust beside a TypeScript project: nothing else would notice it broke"
+    },
+    {
+      "id": "no-timer-fixes", "layer": "prose", "since": "2026-11-18",
+      "rule": "No setTimeout or requestAnimationFrame to fix an ordering problem in a component: find what it waits for",
+      "why": "timers patch over a missing dependency, then get copied as the pattern; they also make the page janky"
+    },
+    {
+      "id": "projects-untouched", "layer": "prose", "since": "2026-11-18",
+      "rule": "What cockpit keeps for a project stays in its .cockpit/ or in cockpit's own state folder, never in the project's setup",
+      "why": "cockpit is used on work projects whose structure isn't ours to change"
+    },
+    {
+      "id": "style-tokens", "layer": "static", "checks": ["style-tokens"], "since": "2026-11-22",
+      "rule": "Colours, corners, shadows, font sizes and control sizes come from the tokens in web/src/app.css :root (var(--r-m), var(--shadow-pop), var(--accent), var(--fs-s), var(--ctl)…), never raw values",
+      "why": "the page had drifted to 10 corner radii, 12 shadows, 8 off-scale font sizes and buttons of 18 to 26px; one-off values make panels look subtly unrelated"
+    },
+    {
+      "id": "ui-pieces", "layer": "static", "checks": ["pieces"], "since": "2026-11-22",
+      "rule": "Build controls from web/src/components/ui/ (IconButton, Menu, Tab) before writing new button, tab or popover CSS; add a piece there when a pattern repeats. Tabs are <Tab> in a .segs strip, and the raised look (the picked tab or row) is only the .raised / .seg.on rule in app.css",
+      "why": "every panel had grown its own popover and button styles; the terminal's hand-made tabs then had their ring clipped by their scroller and a focus outline on click, which the shared piece already handled"
+    },
+    {
+      "id": "look-before-done", "layer": "prose", "since": "2026-11-24",
+      "rule": "A change to how the page looks is looked at before it's called done, in WebKitGTK at the owner's scales (1 and 1.25), in every state it shows up in (a review open, a hover, a busy spinner): npm run -s shot:webkit -- <project> --scale 1.25 [--dark] [--js \"…\" --wait ms]... renders it in the desktop app's engine on a screen of that scale (a headless GNOME Shell: at 1.25 WebKit draws at 2x and GTK shrinks it, which only a real screen shows); npm run -s audit lists what's off the pixel grid in every scene of .cockpit/checks/scenes.mjs (give a new pane or popover a scene there); npm run -s shot (headless Firefox, --clip --zoom) helps to zoom in. Read the picture",
+      "why": "UI changes were committed after only a type check and a build; odd borders on the terminal tabs reached the owner. Then icons that looked fine in Firefox and at 2x broke at 1x in WebKitGTK, and a change was called ready without opening the review mode it changed. shot:webkit drew 1.25 at 2x, so the scale the owner uses most was never looked at"
+    },
+    {
+      "id": "quiet-settings", "layer": "prose", "since": "2026-11-22",
+      "rule": "One main action per toolbar; settings you rarely change go in a Menu, not on a toolbar. Repeated actions are icon buttons, text buttons are for dialogs",
+      "why": "the chat toolbar gave the model switch (almost never changed) as much room as the conversation title"
+    },
+    {
+      "id": "one-click", "layer": "static", "checks": ["dialogs"], "since": "2026-11-23",
+      "rule": "An action acts in one click: no confirmation step (no two-click buttons). Only a click that would lose unsaved edits asks first, with confirmLoss() (web/src/lib/confirm.svelte.ts); never confirm(), alert() or prompt()",
+      "why": "the owner prefers one click to a confirmation (revert, deleting a conversation), but wants to be asked before unsaved work is lost; the browser's dialog is huge, blocks the whole window and looks foreign"
+    },
+    {
+      "id": "workspace-reach", "layer": "verification", "checks": ["workspace", "pieces"], "since": "2026-11-29",
+      "rule": "A page that shows one project lets you switch to the workspace's others with <ProjectPick> (components/ui), from the keyboard too; such a page is listed in .cockpit/checks/workspace.mjs",
+      "why": "the guardrails page was only tried on single projects: in the limb workspace it showed limb-stack and nothing else; its switch was then made by hand, unlike the git panel's"
+    },
+    {
+      "id": "existing-pattern", "layer": "prose", "since": "2026-11-29",
+      "rule": "Before adding a control, find where cockpit already does the same job and use that. Picking one of several things is its name, opening a Menu; not a new strip of tabs or a row of buttons",
+      "why": "project tabs bolted beside a title looked low effort when two other panels already had a name and a chevron for it"
+    },
+    {
+      "id": "quiet-look", "layer": "prose", "since": "2026-11-29",
+      "rule": "Sleek, calm, minimal: iOS feel in GNOME's look. Before adding any text, row, badge or border, ask whether it can go. No hint text (a tooltip at most), no heading that repeats its tab, nothing said twice, drawn icons instead of text glyphs. A screenshot is judged on how it looks, not only that it works",
+      "why": "the owner keeps asking for it: hint lines, repeated titles and extra rows read as noise"
+    },
+    {
+      "id": "no-layout-shift", "layer": "prose", "since": "2026-11-29",
+      "rule": "Nothing moves when data arrives: keep the last known data (never another branch's or project's), give loading and busy states the size of the final one, refresh silently",
+      "why": "cockpit is watched all day and every jump reads as broken; the git panel had five of them, all from async data"
+    },
+    {
+      "id": "vim-keys", "layer": "prose", "since": "2026-11-29",
+      "rule": "Every list, menu and picker works with h j k l (Alt+j / Alt+k to move things); arrows are an extra. Not while a text input or the editor has the focus",
+      "why": "the owner never uses the arrow keys"
+    }
+  ]
+}
