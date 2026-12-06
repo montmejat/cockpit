@@ -1,37 +1,35 @@
-// A screenshot of the page in WebKitGTK, the desktop app's engine: what the owner sees. Firefox
-// (shot.ts) draws some things fine that WebKitGTK breaks (thin lines, rotated or scaled layers), so a
-// change to the look is checked here before it's called done.
-//   npm run -s shot:webkit -- [project dir] [--out /tmp/cockpit-webkit.png] [--size 1400x900] [--scale 1]
-//                             [--query "tab=git"] [--js "document.querySelector('…').click()" --wait 1000]...
-// --js steps run in order once the page has settled, each followed by its --wait (ms). --scale is
-// the screen's (1, 2: GDK_SCALE; a fractional one is drawn at the next whole one). Needs a display
-// (it opens a window for the shot) and python3-gi with WebKitGTK 6 (gir1.2-webkit-6.0).
+// A screenshot of the page in WebKitGTK, the desktop app's engine, on a screen at the owner's scale:
+// what the owner sees. Firefox (shot.ts) draws some things fine that WebKitGTK breaks (thin lines,
+// rotated or scaled layers), and at 1.25 WebKit draws at 2x and GTK shrinks it, so a change to the
+// look is checked here before it's called done.
+//   npm run -s shot:webkit -- [project dir] [--out /tmp/cockpit-webkit.png] [--size 1400x900] [--scale 1|1.25|2]
+//                             [--dark] [--query "tab=git"] [--js "document.querySelector('…').click()" --wait 1000]...
+// --size is in CSS pixels; the picture is that times --scale. --js steps run in order once the page
+// has settled, each followed by its --wait (ms). The screen is a headless GNOME Shell of its own
+// (screen.ts): needs no display, and leaves the owner's desktop alone.
 
-import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startServer } from "./headless.ts";
+import { runScreen } from "./screen.ts";
 
 const args = process.argv.slice(2);
 const flag = (k: string, d: string) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const dir = resolve(args.find((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--")) ?? ".");
+const valued = new Set(["--out", "--size", "--scale", "--query", "--js", "--wait"]);
+const dir = resolve(args.find((a, i) => !a.startsWith("--") && !valued.has(args[i - 1])) ?? ".");
 const out = resolve(flag("--out", join(tmpdir(), "cockpit-webkit.png")));
-const [w, h] = flag("--size", "1400x900").split("x").map(Number);
-const scale = Math.max(1, Math.ceil(Number(flag("--scale", "1")) - 0.01));
-const query = flag("--query", "");
-const steps: string[] = [];
-args.forEach((a, i) => { if (a === "--js") steps.push(args[i + 1], args[i + 2] === "--wait" ? args[i + 3] : "500"); });
+const [width, height] = flag("--size", "1400x900").split("x").map(Number);
+const scale = Number(flag("--scale", "1"));
+const steps: { js: string; wait: number }[] = [];
+args.forEach((a, i) => { if (a === "--js") steps.push({ js: args[i + 1], wait: args[i + 2] === "--wait" ? Number(args[i + 3]) : 500 }); });
 
 const srv = await startServer(dir);
 try {
-  const py = spawn("python3", [join(import.meta.dirname, "webkit-shot.py"), srv.link + (query ? "&" + query : ""), out, String(w), String(h), ...steps], {
-    env: { ...process.env, GDK_SCALE: String(scale) }, stdio: ["ignore", "inherit", "pipe"], timeout: 150_000,
-  });
-  let stderr = "";
-  py.stderr.on("data", (b) => (stderr += b));
-  const status = await new Promise<number | null>((ok) => py.on("close", ok));
-  const errs = stderr.split("\n").filter((l) => l.trim() && !/dconf-WARNING|Gtk-WARNING|^\s*$/.test(l));
+  const r = await runScreen({ url: srv.link, scale, width, height, dark: args.includes("--dark"), scenes: [{ name: "shot", query: flag("--query", ""), steps, out }] });
+  const errs = [...r.errors, ...r.scenes.flatMap((s) => s.errors)];
   if (errs.length) console.error(errs.join("\n"));
-  if (status !== 0) { console.error(`webkit-shot failed (${status ?? py.signalCode})`); process.exitCode = 1; }
+  if (!r.scenes[0]?.out || r.errors.length) process.exitCode = 1;
   else console.log(out);
+} catch (e) {
+  console.error((e as Error).message); process.exitCode = 1;
 } finally { await srv.close(); }

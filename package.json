@@ -14,7 +14,8 @@
     "modules": "tsx src/modules.ts",
     "shot": "tsx src/shot.ts",
     "shot:webkit": "tsx src/shot-webkit.ts",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --test test/*.test.ts",
+    "audit": "tsx src/audit.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

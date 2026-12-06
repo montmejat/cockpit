@@ -72,8 +72,8 @@
     },
     {
       "id": "look-before-done", "layer": "prose", "since": "2026-11-24",
-      "rule": "A change to how the page looks is looked at before it's called done, in WebKitGTK at the owner's scale, in every state it shows up in (a review open, a hover, a busy spinner): npm run -s shot:webkit -- <project> [--scale 1] [--js \"…\" --wait ms]... renders it in the desktop app's engine; npm run -s shot (headless Firefox, --clip --zoom) helps to zoom in. Read the picture",
-      "why": "UI changes were committed after only a type check and a build; odd borders on the terminal tabs reached the owner. Then icons that looked fine in Firefox and at 2x broke at 1x in WebKitGTK, and a change was called ready without opening the review mode it changed"
+      "rule": "A change to how the page looks is looked at before it's called done, in WebKitGTK at the owner's scales (1 and 1.25), in every state it shows up in (a review open, a hover, a busy spinner): npm run -s shot:webkit -- <project> --scale 1.25 [--dark] [--js \"…\" --wait ms]... renders it in the desktop app's engine on a screen of that scale (a headless GNOME Shell: at 1.25 WebKit draws at 2x and GTK shrinks it, which only a real screen shows); npm run -s audit lists what's off the pixel grid in every scene of .cockpit/checks/scenes.mjs (give a new pane or popover a scene there); npm run -s shot (headless Firefox, --clip --zoom) helps to zoom in. Read the picture",
+      "why": "UI changes were committed after only a type check and a build; odd borders on the terminal tabs reached the owner. Then icons that looked fine in Firefox and at 2x broke at 1x in WebKitGTK, and a change was called ready without opening the review mode it changed. shot:webkit drew 1.25 at 2x, so the scale the owner uses most was never looked at"
     },
     {
       "id": "quiet-settings", "layer": "prose", "since": "2026-11-22",
