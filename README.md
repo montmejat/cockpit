@@ -65,7 +65,9 @@ window; the project you leave keeps its server running, so switching back is ins
 On a screen faster than 60Hz where WebKit can't follow the display's refresh (NVIDIA), the stock
 WebKitGTK still draws at 60: `COCKPIT_WEBKIT_LIB=<dir of a patched libwebkitgtk-6.0> desktop/install.sh`
 makes the app-menu launcher use one (~/Projects/Forks/webkit-120hz). `COCKPIT_DEVTOOLS=1` adds
-Inspect Element to the right-click menu. Everything is bundled, so it works offline. The plan is to move the server to Rust piece
+Inspect Element to the right-click menu. On Ubuntu 24.04 and later, `install.sh` asks for sudo once
+to add an AppArmor profile for the app (`/etc/apparmor.d/cockpit`, the same one Ubuntu ships for
+Epiphany): without it WebKit's sandbox can't start and the window stays blank. Everything is bundled, so it works offline. The plan is to move the server to Rust piece
 by piece, and the UI later once it stops changing.
 
 Working on the page: `npm run dev:web` rebuilds it on every change; reload to see it (Ctrl+R or
@@ -75,7 +77,7 @@ takes a picture of the page in WebKitGTK on a screen of that scale (a headless G
 own: at 1.25 WebKit draws at 2x and GTK shrinks it, which only a real screen shows), and
 `npm run audit` measures every scene of `.cockpit/checks/scenes.mjs` at 1x and 1.25x: lines between
 screen pixels, blurry layers, fractional sizes. Both need `gnome-shell` and WebKitGTK 6; where
-WebKit's sandbox can't start (Ubuntu 24.04), run them with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`.
+WebKit's sandbox can't start (Ubuntu 24.04: the AppArmor profile covers the app, not these), run them with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`.
 
 ### Releases
 

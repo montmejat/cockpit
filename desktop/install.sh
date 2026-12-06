@@ -36,6 +36,26 @@ Name=New Window
 Exec=$EXEC --pick
 
 DESKTOP
+# Ubuntu (24.04 on) lets a program make user namespaces only if an AppArmor profile names it, and
+# WebKit's sandbox (bwrap) needs one: without it the window stays blank ("bwrap: setting up uid map:
+# Permission denied"). This is the profile Ubuntu ships for its own WebKitGTK apps (Epiphany, Geary,
+# Evolution): it confines nothing, it only allows that. Installed once with sudo, and again if it changes.
+if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+  PROFILE="abi <abi/4.0>,
+include <tunables/global>
+
+profile cockpit $HOME/.local/bin/cockpit flags=(unconfined) {
+  userns,
+
+  include if exists <local/cockpit>
+}"
+  if [ "$(cat /etc/apparmor.d/cockpit 2>/dev/null)" != "$PROFILE" ]; then
+    echo "WebKit's sandbox needs an AppArmor profile here: writing /etc/apparmor.d/cockpit (sudo)"
+    if ! { printf '%s\n' "$PROFILE" | sudo tee /etc/apparmor.d/cockpit >/dev/null && sudo apparmor_parser -r /etc/apparmor.d/cockpit; }; then
+      echo "couldn't install it: until then, start cockpit with WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1"
+    fi
+  fi
+fi
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 gtk-update-icon-cache -q ~/.local/share/icons/hicolor 2>/dev/null || true
 echo "installed: ~/.local/bin/cockpit and the cockpit entry in the app menu"
