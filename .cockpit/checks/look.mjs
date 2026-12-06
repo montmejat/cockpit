@@ -14,7 +14,7 @@ import { join, resolve } from "node:path";
 
 // rule: { scale: most findings allowed }. Lower a number when you fix some; never raise it.
 const KNOWN = {
-  "line-off-grid": { 1: 0, 1.25: 999 },
+  "line-off-grid": { 1: 0, 1.25: 136 },
   "line-width": { 1: 0, 1.25: 0 },
   "layer-off-grid": { 1: 0, 1.25: 0 },
   "text-in-scaled-layer": { 1: 0, 1.25: 0 },
