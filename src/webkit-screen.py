@@ -78,13 +78,11 @@ def blank(path):
     """A picture of one flat colour: the view hadn't drawn yet."""
     try: pb = GdkPixbuf.Pixbuf.new_from_file(path)
     except GLib.Error: return True
-    data, n, stride = pb.get_pixels(), pb.get_n_channels(), pb.get_rowstride()
-    first = data[0:3]
-    for y in range(0, pb.get_height(), 7):
-        row = y * stride
-        for x in range(0, pb.get_width(), 7):
-            if data[row + x * n: row + x * n + 3] != first: return False
-    return True
+    data, n, stride, w, h = pb.get_pixels(), pb.get_n_channels(), pb.get_rowstride(), pb.get_width(), pb.get_height()
+    # inside the edges: the window's own 1px border isn't the page
+    px = lambda x, y: data[y * stride + x * n: y * stride + x * n + 3]
+    first = px(w // 2, h // 2)
+    return all(px(x, y) == first for y in range(h // 20, h - h // 20, 7) for x in range(w // 20, w - w // 20, 7))
 
 def scenes():
     """The run, one step at a time: each yield is something to do, and gets its answer back."""
