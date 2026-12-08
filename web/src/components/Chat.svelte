@@ -10,7 +10,7 @@
   import { api, codeRefs, copyTargetAt, fileRefAt, mdGrowing } from "../lib/code";
   import { projects } from "../lib/projects.svelte";
   import { viewing } from "../lib/viewing";
-  import { chatAttach, chatDraft, chatFocus, copyRev, openCopyDiff, openFile, S, type ChatAttached } from "../lib/state.svelte";
+  import { chatAttach, chatDraft, chatFocus, copyRev, openCopyDiff, openFile, S, store, type ChatAttached } from "../lib/state.svelte";
   import type { ChatAgent, ChatCopy, ChatItem, ChatSession, Usage } from "../lib/types";
   import Icon from "./ui/Icon.svelte";
   import IconButton from "./ui/IconButton.svelte";
@@ -315,7 +315,11 @@
   // The projects still to describe: loaded, with code (a folder of configs has nothing for
   // .cockpit/), and no diagram yet. In a workspace, each in its own .cockpit/, and how they fit
   // together; the chat is the viewed project's (each project's server has its own).
-  const todo = $derived(projects.filter((p) => p.L.project && p.L.code && !p.L.diagrams.length).map((p) => p.name));
+  // "Don't ask": projects the owner doesn't want described, by path, never offered again.
+  let skipped = $state<string[]>((() => { try { return JSON.parse(store.get("cockpit-no-describe", "[]")); } catch { return []; } })());
+  const todoP = $derived(projects.filter((p) => p.L.project && p.L.code && !p.L.diagrams.length && !skipped.includes(p.path)));
+  const todo = $derived(todoP.map((p) => p.name));
+  const skip = () => { skipped = [...skipped, ...todoP.map((p) => p.path)]; store.set("cockpit-no-describe", JSON.stringify(skipped)); };
   const fresh = $derived(!bare && todo.length > 0);
   const inWs = $derived((S.workspace?.projects.length ?? 0) > 1);
   const describe = () => post("send", { text: inWs
@@ -405,7 +409,8 @@
     {:else}
       <div class="cempty">
         {#if fresh}<p class="muted">{!inWs ? "This project has" : todo.length === 1 ? todo[0] + " has" : todo.join(", ") + " have"} no description yet.</p>
-          <button onclick={describe}>{!inWs ? "Describe this project" : todo.length === 1 ? "Describe " + todo[0] : `Describe the ${todo.length} projects`}</button>{/if}
+          <div class="crow"><button onclick={describe}>{!inWs ? "Describe this project" : todo.length === 1 ? "Describe " + todo[0] : `Describe the ${todo.length} projects`}</button>
+            <button class="muted" title="Stop asking to describe {todo.length === 1 && inWs ? todo[0] : 'these'}" onclick={skip}>Don't ask</button></div>{/if}
       </div>
     {/each}
   </div>

@@ -358,7 +358,7 @@ button.ccopyb{flex:none;height:var(--ctl);padding:0 8px;border:0;background:none
 .cask .mono{font-size:var(--fs-s);word-break:break-all}.cask p{margin:4px 0;font-size:var(--fs-s)}
 .cdone{color:var(--muted);font-size:var(--fs-s);text-align:right;border-top:1px dashed var(--line);padding-top:2px}
 .cnote{color:var(--muted);font-style:italic;font-size:var(--fs-s)}.cnote.bad{color:var(--bad)}
-.cempty{color:var(--fg);padding:8px 0}.cempty button{margin-top:6px}
+.cempty{color:var(--fg);padding:8px 0}.cempty .crow button{margin-top:0}
 .composer{border-top:1px solid var(--line);padding:8px}
 .cinput{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);cursor:text}.cinput:focus-within{border-color:var(--accent)}
 .cinput .cthumbs.pending{margin:0;padding:6px 6px 0}
