@@ -57,18 +57,18 @@ export function elements(d: Diagram): ElementDefinition[] {
 }
 
 export function style(): any[] {
-  const ink = css("--fg"), soft = css("--muted"), panel = css("--card"), line = css("--line"), sig = css("--hot"), data = css("--accent"), warn = css("--warn"), rev = css("--rev"), add = css("--add");
+  const ink = css("--fg"), soft = css("--muted"), bg = css("--bg"), panel = css("--card"), line = css("--line"), sig = css("--hot"), data = css("--accent"), warn = css("--warn"), rev = css("--rev"), add = css("--add");
   const font = "JetBrains Mono, monospace";
   return [
-    { selector: "node", style: { shape: "round-rectangle", label: "data(label)", "font-family": font, "font-size": 13, color: ink,
-      "text-wrap": "wrap", "text-max-width": 160, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: 12,
+    { selector: "node", style: { shape: "round-rectangle", "z-index-compare": "manual", "z-index": 1, label: "data(label)", "font-family": font, "font-size": 13, color: ink,
+      "text-wrap": "wrap", "text-max-width": 170, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: 12,
       "background-color": panel, "border-width": 1.3, "border-color": ink, "transition-property": "border-color, border-width, background-color, underlay-opacity", "transition-duration": 250 } },
-    { selector: "node.zone", style: { "text-valign": "top", "text-margin-y": -6, "font-weight": 700, "border-style": "dashed", "border-color": soft, "background-opacity": 0.35, "background-color": line, padding: 22 } },
+    { selector: "node.zone", style: { "z-index-compare": "manual", "z-index": 0, "text-valign": "top", "text-margin-y": -6, "font-weight": 700, "border-style": "dashed", "border-color": soft, "background-opacity": 0.35, "background-color": line, padding: 24 } },
     { selector: "node.outside", style: { "border-width": 0, "background-opacity": 0, color: soft, "font-style": "italic" } },
     { selector: "node.terminal", style: { shape: "ellipse", "background-color": ink, color: panel, "border-width": 0, padding: 14, "font-weight": 700 } },
     { selector: "node.carries", style: { shape: "cut-rectangle", "border-style": "dashed", "border-color": data, "border-width": 2, color: data, "background-color": data, "background-opacity": 0.06 } },
     { selector: "node.total", style: { shape: "barrel", "background-color": data, "background-opacity": 0.12, "border-color": data, "border-width": 2, "font-weight": 700 } },
-    { selector: "node.zoomable", style: { "border-style": "double", "border-width": 5 } },
+    { selector: "node.zoomable", style: { "border-color": data, "border-width": 1.8 } },
     { selector: "node.focus", style: { "border-color": sig, "border-width": 2.4, "background-color": sig, "background-opacity": 0.12, "font-weight": 700 } },
     { selector: "node.rev", style: { "border-color": rev, "border-width": 2.6, "background-color": rev, "background-opacity": 0.12 } },
     { selector: "node.added", style: { "border-color": add, "border-width": 2.6, "background-color": add, "background-opacity": 0.12 } },
@@ -81,12 +81,13 @@ export function style(): any[] {
     { selector: "node.inview", style: { "border-color": data, "border-width": 3.5, "background-opacity": 0.18, "underlay-color": data, "underlay-opacity": 0.22, "underlay-padding": 8 } },
     // The box holding the line you're on in the code.
     { selector: "node.here", style: { "border-color": data, "border-width": 3.5, "background-color": data, "background-opacity": 0.24, "underlay-color": data, "underlay-opacity": 0.3, "underlay-padding": 9 } },
-    { selector: "edge", style: { width: 1.4, "line-color": soft, "target-arrow-color": soft, "target-arrow-shape": "triangle", "arrow-scale": 0.9,
-      "curve-style": "bezier", label: "data(label)", "font-family": font, "font-size": 11.5, color: data,
-      "text-background-color": panel, "text-background-opacity": 1, "text-background-padding": 2, "text-wrap": "wrap", "text-max-width": 130 } },
-    { selector: "edge.flow", style: { "curve-style": "taxi", "taxi-direction": "downward", "taxi-turn": "70%", "taxi-turn-min-distance": 14 } },
-    { selector: 'edge.flow[pos="src"]', style: { label: "", "source-label": "data(label)", "source-text-offset": 30 } },
-    { selector: 'edge.flow[pos="tgt"]', style: { label: "", "target-label": "data(label)", "target-text-offset": 30 } },
+    { selector: "edge", style: { "z-index-compare": "manual", "z-index": 2, width: 1.4, "line-color": soft, "target-arrow-color": soft, "target-arrow-shape": "triangle", "arrow-scale": 0.9,
+      "curve-style": "bezier", "control-point-step-size": 68, label: "data(label)", "font-family": font, "font-size": 11.5, color: data,
+      "text-background-color": bg, "text-background-shape": "roundrectangle", "text-background-opacity": 0.96, "text-background-padding": 3,
+      "text-border-width": 1, "text-border-color": line, "text-border-opacity": 0.9, "text-wrap": "wrap", "text-max-width": 140 } },
+    { selector: "edge.flow", style: { "curve-style": "taxi", "taxi-direction": "downward", "taxi-turn": "70%", "taxi-turn-min-distance": 18 } },
+    { selector: 'edge.flow[pos="src"]', style: { label: "", "source-label": "data(label)", "source-text-offset": 42 } },
+    { selector: 'edge.flow[pos="tgt"]', style: { label: "", "target-label": "data(label)", "target-text-offset": 42 } },
     { selector: "edge.order", style: { visibility: "hidden" } },
     { selector: "edge.order.step", style: { visibility: "visible" } },
     { selector: "edge.next", style: { "line-style": "dashed", "line-dash-pattern": [6, 4], "curve-style": "unbundled-bezier", "control-point-distances": [240], "control-point-weights": [0.5],
@@ -126,7 +127,7 @@ export function fitCapped(cy: Core, pad = 30) {
 
 function layout(cy: Core, d: Diagram, positions?: Record<string, { x: number; y: number }>) {
   const df = d.kind === "dataflow";
-  cy.elements().not(".next").layout({ name: "dagre", rankDir: "TB", nodeSep: df ? 110 : 60, rankSep: df ? 130 : 50, edgeSep: df ? 40 : 20, padding: 24 } as any).run();
+  cy.elements().not(".next").layout({ name: "dagre", rankDir: "TB", nodeSep: df ? 120 : 88, rankSep: df ? 150 : 84, edgeSep: df ? 50 : 36, padding: 28 } as any).run();
   if (d.kind === "loop") { // the carried state sits beside the loop, not in it
     const bb = cy.nodes().not(".carries").boundingBox({});
     cy.nodes(".carries").forEach((n, i) => { n.position({ x: bb.x2 + 140, y: bb.y1 + bb.h / 2 + i * 70 }); });

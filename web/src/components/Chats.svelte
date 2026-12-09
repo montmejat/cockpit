@@ -129,6 +129,10 @@
     api.get<ChatSession[]>(base + "sessions").then((l) => { if (Array.isArray(l)) names = l; }).catch(() => {});
   });
   const agentOf = (key: number) => agents.find((a) => a.key === key);
+  const others = $derived(agents.filter((a) => a.tab == null && (a.busy || a.asking)));
+  const othersAsking = $derived(others.filter((a) => a.asking).length);
+  let soloChat = $state<ReturnType<typeof Chat>>();
+  let soloList = $state(false);
   const nameOf = (a: ChatAgent | undefined) => (a?.session && names.find((x) => x.id === a.session)?.title) || (a?.session ? "Chat" : "New chat");
   const tabAgents = (t: ChatTabs[number]) => t.panes.flatMap((p) => agentOf(p.key) ?? []);
   const pick = (id: number) => { if (id !== on) api.post(base + "tab", { tab: id }); };
@@ -174,11 +178,23 @@
       {/each}
     </div>
     <IconButton label="New tab: a new conversation" icon="plus" onclick={() => api.post(base + "new")} />
+    {#if shown.length === 1 && base === "api/chat/"}
+      <span class="grow"></span>
+      <span class="chist">
+        {#if others.length}<span class="cagents" class:asking={othersAsking > 0} title={othersAsking ? `${othersAsking} with no tab waiting for you` : `${others.length} more working, with no tab`}>{#if othersAsking}!{:else}<span class="spin"></span>{/if}{others.length}</span>{/if}
+        <IconButton label="History: your conversations in this project" icon="history" on={soloList} onclick={() => soloChat?.toggleHistory()} />
+      </span>
+      <IconButton label="Split: another chat below, in this tab" icon="rows-2" onclick={() => api.post(base + "split", { pane: shown[0] })} />
+    {/if}
   </div>
   {#each shown as id, i (id)}
     {#if i > 0}<div class="csplit" role="separator" aria-orientation="horizontal" title="Drag to resize · double-click for the same height" onpointerdown={(e) => resize(e, i)} ondblclick={() => even(i)}></div>{/if}
     <div class="cpane" class:lifted={drag?.id === id} data-cpane={id} style:flex-grow={grow[id]} bind:clientHeight={heights[id]} onpointerdown={(e) => grab(e, id)} role="presentation">
-      <Chat pane={id} {hidden} {onactivity} {agents} compact={shown.length > 1 && (heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1 || tabs.length > 1} {base} />
+      {#if shown.length === 1}
+        <Chat bind:this={soloChat} bind:listOpen={soloList} pane={id} {hidden} {onactivity} {agents} compact={false} {listen} closable={ids.length > 1 || tabs.length > 1} titled={false} {base} />
+      {:else}
+        <Chat pane={id} {hidden} {onactivity} {agents} compact={(heights[id] ?? 1e6) < COMPACT} {listen} closable={ids.length > 1 || tabs.length > 1} titled={true} {base} />
+      {/if}
     </div>
   {/each}
   {#if drag}<div class="cdrop" style:top="{drag.y}px"></div>{/if}

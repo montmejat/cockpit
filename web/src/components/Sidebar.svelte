@@ -54,12 +54,17 @@
       </Tab>
     {/each}
   </div>
-  {#if ui.side === "files"}
+  {#if ui.side === "files" && !many}
     <!-- over the tree, outside its scroller (as VS Code does): what it is of, and the fold button,
-         shown while the pointer is over the sidebar; the scrollbar starts below it -->
-    <div class="ftop"><span class="ftname" title={S.workspace ? "Workspace " + S.workspace.name : S.project}>{S.workspace?.name ?? S.project}</span>
+         shown while the pointer is over the sidebar; the scrollbar starts below it. In a workspace,
+         each project already has its own root heading in the tree, so the fold button floats cleanly
+         at the top-right of the tree on hover instead of adding a duplicate bar. -->
+    <div class="ftop"><span class="ftname" title={S.project}>{S.project}</span>
       <button type="button" class="ftfold" class:done={!anyOpen} class:folding title={anyOpen ? "Fold every folder" : "Every folder is folded"} aria-label="Fold every folder" onclick={foldAll} onanimationend={() => (folding = false)}>
         <Icon name="chevrons-down-up" size={14} /></button></div>
+  {:else if ui.side === "files" && many}
+    <button type="button" class="ftfold ftfloat" class:done={!anyOpen} class:folding title={anyOpen ? "Fold every folder" : "Every folder is folded"} aria-label="Fold every folder" onclick={foldAll} onanimationend={() => (folding = false)}>
+      <Icon name="chevrons-down-up" size={14} /></button>
   {/if}
   {#if ui.side === "git" && many}
     <!-- in a workspace, the project the git panel shows: a header over it, outside it (like the

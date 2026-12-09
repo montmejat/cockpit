@@ -42,15 +42,39 @@
 
 <section id="home">
   <div class="hwrap">
-    <!-- the workspace's name; a lone project is named on its card already -->
-    {#if S.workspace}<h1>{S.workspace.name}</h1>{/if}
+    {#if S.workspace}
+      <div class="hhead">
+        <h1>{S.workspace.name}</h1>
+        {#if !adding}
+          <div class="hacts">
+            {#if stale}<button class="link hstale" onclick={() => location.reload()}>Reload</button>{/if}
+            <button disabled={busy} onclick={() => (win ? add() : (adding = true))}>+ Add project</button>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
     <div class="hgrid raised">
       {#each projects as p (p.name)}
-        <!-- a row each: the name and where it is, the arrow at the right edge; remove shows on hover, before it -->
+        {@const chg = p.L.changedFiles?.length ?? 0}
+        {@const branch = p.L.git?.branch}
+        {@const ahead = p.L.git?.ahead ?? 0}
         <div class="hrow">
           <button class="hcard" onclick={() => open(p.name, p.L)}>
-            <span class="htext"><span class="hname">{p.name}</span><span class="hpath">{tilde(p.path)}</span></span>
-            <Icon name="chevron-right" size={14} class="hgo" />
+            <span class="htext">
+              <span class="hname">{p.name}</span>
+              <span class="hpath">{p.L.summary || tilde(p.path)}</span>
+            </span>
+            <span class="hmeta">
+              {#if branch}
+                <span class="hbranch" title={branch}>
+                  <Icon name="git-branch" size={12} />
+                  <span>{branch}</span>
+                  {#if ahead > 0}<span class="hahead">+{ahead}</span>{/if}
+                </span>
+              {/if}
+              {#if chg > 0}<span class="hchg" title="{chg} uncommitted changes">{chg}</span>{/if}
+            </span>
           </button>
           {#if S.workspace && projects.length > 1}
             <button class="hdel" title="Remove {p.name} from the workspace (its folder stays)" aria-label="Remove {p.name}" disabled={busy} onclick={() => remove(p.name, p.here)}>
@@ -69,12 +93,6 @@
             <button type="submit" disabled={busy || !path.trim()}>Add</button>
             <button type="button" class="link" onclick={() => { adding = false; path = ""; note = ""; }}>Cancel</button>
           </form>
-        {:else}
-          <div class="hacts">
-            <button disabled={busy} onclick={() => (win ? add() : (adding = true))}>+ Add project</button>
-            <span class="grow"></span>
-            <button class="link" class:hstale={stale} title="Load the page again, with the projects its workspace.json lists now" onclick={() => location.reload()}>{stale ? "Reload: the workspace changed" : "Reload"}</button>
-          </div>
         {/if}
         {#if note}<p class="hnote">{note}</p>{/if}
         <p class="hfile muted">

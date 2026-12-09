@@ -18,9 +18,9 @@
   import Menu from "./ui/Menu.svelte";
 
   // `base`: the chat's API (the project's; in cockpit dev also the one on cockpit's checkout, SelfFix.svelte)
-  let { pane, hidden, onactivity, agents, compact, listen, closable, base = "api/chat/" }: {
+  let { pane, hidden, onactivity, agents, compact, listen, closable, titled = true, listOpen = $bindable(false), base = "api/chat/" }: {
     pane: number; hidden: boolean; onactivity: (ask: boolean) => void; agents: ChatAgent[]; base?: string;
-    compact: boolean;
+    compact: boolean; titled?: boolean; listOpen?: boolean;
     listen: (pane: number, f: (e: any) => void) => () => void; closable: boolean;
   } = $props();
 
@@ -96,7 +96,7 @@
   let listEl = $state<HTMLElement>(), titleEl = $state<HTMLElement>();
   const unpin = (e: PointerEvent) => {
     if (pinned && !ctxEl?.contains(e.target as Node)) pinned = false;
-    if (list && !listEl?.contains(e.target as Node) && !titleEl?.contains(e.target as Node)) list = null;
+    if (list && !listEl?.contains(e.target as Node) && !titleEl?.contains(e.target as Node) && !(e.target as HTMLElement)?.closest?.(".chist")) list = null;
   };
   // The history closed: the messages are back, at their end (hidden, they lost their scroll).
   $effect(() => { if (!list) untrack(() => stick(true)); });
@@ -255,6 +255,8 @@
     }).catch((err) => (pasteErr = "couldn't read the image: " + err));
   }
   async function loadUsage() { try { usage = await api.get<Usage>(base + "usage"); } catch {} }
+  export function toggleHistory() { showList(); }
+  $effect(() => { listOpen = !!list; });
   async function showList() {
     if (list) { list = null; return; }
     // Show the names already known at once (no "loading…" flash, no title flicker), then refresh.
@@ -332,7 +334,7 @@
 {#snippet copyMark()}<Icon name="git-branch" size={12} class="ccopyi" />{/snippet}
 
 <section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onfocusin={() => { if (base === "api/chat/") chatFocus.pane = pane; }} ondrop={onDrop}>
-  {#if !bare}
+  {#if !bare && titled}
   <div class="ctools">
     <span class="ctitle" title={me?.preview || "A new conversation"}>
       {#if me?.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if me?.busy}<span class="spin"></span>{/if}{#if me?.copy}<span class="cmark" title="Works in its own copy of the project">{@render copyMark()}</span>{/if}<span class="ctname">{nameOf(session)}</span>
@@ -408,9 +410,9 @@
       {/if}
     {:else}
       <div class="cempty">
-        {#if fresh}<p class="muted">{!inWs ? "This project has" : todo.length === 1 ? todo[0] + " has" : todo.join(", ") + " have"} no description yet.</p>
+        {#if fresh}<p class="muted" title={inWs && todo.length > 1 ? todo.join(", ") : undefined}>{!inWs ? "No description yet." : todo.length === 1 ? `${todo[0]} has no description yet.` : `${todo.length} projects have no description yet.`}</p>
           <div class="crow"><button onclick={describe}>{!inWs ? "Describe this project" : todo.length === 1 ? "Describe " + todo[0] : `Describe the ${todo.length} projects`}</button>
-            <button class="muted" title="Stop asking to describe {todo.length === 1 && inWs ? todo[0] : 'these'}" onclick={skip}>Don't ask</button></div>{/if}
+            <button class="link" title="Stop asking to describe {todo.length === 1 && inWs ? todo[0] : 'these'}" onclick={skip}>Don't ask</button></div>{/if}
       </div>
     {/each}
   </div>

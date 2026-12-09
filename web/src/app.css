@@ -1,19 +1,23 @@
 /* cockpit, one view: sidebar (files, git) | center tabs (map, files, commits) over the terminal drawer | right panel (chat, details). */
-:root{--head:#ffffff;--side:#ebebed;--btn:color-mix(in oklab,var(--fg) 9%,transparent);--btn-hover:color-mix(in oklab,var(--fg) 14%,transparent);
+:root{--head:#f3f3f5;--side:#f3f3f5;--btn:var(--card);--btn-hover:color-mix(in oklab,var(--fg) 5%,var(--card));--btn-line:var(--line);
 --fs-2xs:9px;--fs-xs:11px;--fs-s:12px;--fs-m:13px;--fs-l:15px;--fs-xl:17px;--fs-code:13px;
---bar-h:36px;--lh-s:16px;--lh-m:20px;--ctl:26px;--ctl-s:22px;--ctl-xs:18px;--r-xs:3px;--r-s:4px;--r-m:6px;--r-l:8px;--r-pill:999px;
---shadow-raise:0 1px 2px rgb(0 0 0 / .16);--shadow-pop:0 6px 24px rgb(0 0 0 / .17);--shadow-modal:0 12px 40px rgb(0 0 0 / .24);
+--bar-h:36px;--lh-s:16px;--lh-m:20px;--ctl:26px;--ctl-s:22px;--ctl-xs:18px;--r-xs:3px;--r-s:4px;--r-m:6px;--r-l:10px;--r-pill:999px;
+--shadow-raise:0 1px 2px rgb(0 0 0 / .10),0 1px 1px rgb(0 0 0 / .04);--shadow-pop:0 8px 24px rgb(0 0 0 / .14),0 2px 6px rgb(0 0 0 / .05);--shadow-modal:0 16px 48px rgb(0 0 0 / .22);
 --on-accent:#fff;--shade:#000;
---ui:system-ui,"Adwaita Sans",Cantarell,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--bg:#fafafb;--fg:#2e2e32;--muted:#6e6e73;--icon:#56565b;--line:#e2e2e6;--card:#ffffff;--well:#ffffff;--well-line:var(--line);--accent:#1c71d8;
+--ui:system-ui,"Adwaita Sans",Cantarell,sans-serif;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--bg:#ffffff;--fg:#2c2c2e;--muted:#6e6e73;--icon:#555558;--line:rgb(0 0 0 / .09);--card:#ffffff;--well:var(--card);--well-line:var(--line);--accent:#005fb8;
 --ok:#1f9e7a;--warn:#c98a0b;--bad:#d1453b;--hot:#ef6a2d;--add-bg:#e6f6ec;--del-bg:#fdecea;--add:#1a7f45;--del:#b8332a;
---k:#a626a4;--s:#2a8a3e;--n:#b76b01;--c:#8a929a;--t:#2b6cb0;--f:#3a57c9;--sel:#dce8f9;--edge:#d8d8dc;--rev:#8250df;
+--k:#a626a4;--s:#2a8a3e;--n:#b76b01;--c:#8a929a;--t:#2b6cb0;--f:#3a57c9;--sel:#dce8f9;--edge:rgb(0 0 0 / .12);--rev:#8250df;
 --guide:color-mix(in oklab,var(--fg) 13%,transparent);--fi-blue:#3b82c4;--fi-yellow:#b08800;--fi-orange:#d9682b;--fi-green:#3f9a3a;--fi-purple:#8a5cc9;--fi-red:#cc3e44;--fi-teal:#1f9a9a}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#2e2e32;--side:#2e2e32;--bg:#222226;--fg:#eeeef0;--muted:#9a9a9f;--icon:#b4b4b9;--line:#3a3a3f;--card:#1d1d20;--well:rgb(255 255 255 / .055);--well-line:rgb(255 255 255 / .07);--accent:#78aeed;
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#181818;--side:#181818;--bg:#1f1f1f;--fg:#e4e4e7;--muted:#98989f;--icon:#b0b0b8;--line:rgb(255 255 255 / .09);--card:#262629;--well:var(--card);--well-line:var(--line);--accent:#3794ff;
+--btn:var(--card);--btn-hover:#2f2f34;--btn-line:var(--line);
+--shadow-raise:0 1px 2px rgb(0 0 0 / .45),inset 0 1px 0 rgb(255 255 255 / .05);--shadow-pop:0 8px 28px rgb(0 0 0 / .56);--shadow-modal:0 16px 48px rgb(0 0 0 / .66);
 --ok:#3ec79c;--warn:#f0b43c;--bad:#f06a5f;--hot:#ff7a3d;--add-bg:#14301f;--del-bg:#3a1a19;--add:#6fd49a;--del:#ff8a80;
---k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:#3c3c41;--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}}
-:root[data-theme="dark"]{--head:#2e2e32;--side:#2e2e32;--bg:#222226;--fg:#eeeef0;--muted:#9a9a9f;--icon:#b4b4b9;--line:#3a3a3f;--card:#1d1d20;--well:rgb(255 255 255 / .055);--well-line:rgb(255 255 255 / .07);--accent:#78aeed;
+--k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:rgb(255 255 255 / .10);--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}}
+:root[data-theme="dark"]{--head:#181818;--side:#181818;--bg:#1f1f1f;--fg:#e4e4e7;--muted:#98989f;--icon:#b0b0b8;--line:rgb(255 255 255 / .09);--card:#262629;--well:var(--card);--well-line:var(--line);--accent:#3794ff;
+--btn:var(--card);--btn-hover:#2f2f34;--btn-line:var(--line);
+--shadow-raise:0 1px 2px rgb(0 0 0 / .45),inset 0 1px 0 rgb(255 255 255 / .05);--shadow-pop:0 8px 28px rgb(0 0 0 / .56);--shadow-modal:0 16px 48px rgb(0 0 0 / .66);
 --ok:#3ec79c;--warn:#f0b43c;--bad:#f06a5f;--hot:#ff7a3d;--add-bg:#14301f;--del-bg:#3a1a19;--add:#6fd49a;--del:#ff8a80;
---k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:#3c3c41;--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}
+--k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:rgb(255 255 255 / .10);--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}
 *{box-sizing:border-box}
 /* Scrollbars: cockpit's own, thin and always there. Styled, WebKit draws them in their own space
    instead of GTK's overlay bars, which appear on hover over the content's right edge (and its buttons). */
@@ -48,7 +52,7 @@ body.desktop::after{display:none}
 button.link,button.file,button.folder,button.gitfile,button.grow-row,button.mlink,button.chip,button.tname,button.csess,button.tpick,button.g{font:inherit;color:inherit;background:none;border:0;border-radius:0;padding:0;text-align:left;cursor:pointer}
 button.link{color:var(--accent)}button.link:hover{text-decoration:underline}
 a{color:var(--accent);text-decoration:none;cursor:pointer}
-button{font:inherit;font-size:var(--fs-m);font-weight:500;color:var(--fg);background:var(--btn);border:1px solid transparent;border-radius:var(--r-m);padding:2px 10px;cursor:pointer;transition:background-color .15s,color .15s}
+button{font:inherit;font-size:var(--fs-m);font-weight:500;color:var(--fg);background:var(--btn);border:1px solid var(--btn-line);border-radius:var(--r-m);padding:2px 10px;cursor:pointer;transition:background-color .15s,color .15s}
 /* :where keeps the default hover/press weaker than any button.<class> rule, so link- and row-style buttons never get a box */
 /* a hover shows at once and fades as you leave, as the system's do */
 :where(button):hover{background:var(--btn-hover);transition-duration:0s}:where(button):active{background:color-mix(in oklab,var(--fg) 20%,transparent)}
@@ -59,7 +63,7 @@ h4{margin:16px 0 6px;font-size:var(--fs-xs);text-transform:uppercase;letter-spac
 header{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px;height:40px;padding:0 14px;background:var(--head)}
 header .hside{display:flex;align-items:center;gap:14px;min-width:0}header .hr{justify-content:flex-end}
 header .htitle{position:relative;display:flex;align-items:center;gap:14px;justify-self:center;min-width:0}
-header h1{font-size:var(--fs-l);margin:0;font-weight:600}
+header h1{font-size:var(--fs-m);margin:0;font-weight:600}
 header{position:relative}
 .pill{border:1px solid var(--line);border-radius:var(--r-pill);padding:0 9px;color:var(--fg);font-size:var(--fs-s);background:none}
 .pill:hover{border-color:var(--accent)}
@@ -368,9 +372,9 @@ button.ccopyb{flex:none;height:var(--ctl);padding:0 8px;border:0;background:none
 .cask .mono{font-size:var(--fs-s);word-break:break-all}.cask p{margin:4px 0;font-size:var(--fs-s)}
 .cdone{color:var(--muted);font-size:var(--fs-s);text-align:right;border-top:1px dashed var(--line);padding-top:2px}
 .cnote{color:var(--muted);font-style:italic;font-size:var(--fs-s)}.cnote.bad{color:var(--bad)}
-.cempty{color:var(--fg);padding:8px 0}.cempty .crow button{margin-top:0}
-.composer{border-top:1px solid var(--line);padding:8px}
-.cinput{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-m);cursor:text}.cinput:focus-within{border-color:var(--accent)}
+.cempty{color:var(--fg);padding:16px 4px}.cempty p{margin:0 0 10px}.cempty .crow{gap:12px}.cempty .crow button{margin-top:0}.cempty .crow button.link{color:var(--muted)}.cempty .crow button.link:hover{color:var(--fg);text-decoration:none}
+.composer{padding:8px}
+.cinput{background:var(--well);border:1px solid var(--well-line);border-radius:var(--r-l);cursor:text;transition:border-color .15s}.cinput:focus-within{border-color:var(--accent)}
 .cinput .cthumbs.pending{margin:0;padding:6px 6px 0}
 .cinput .cchips.pending{padding:0 6px 6px}
 .composer textarea{display:block;width:100%;box-sizing:border-box;resize:none;font:inherit;font-size:var(--fs-m);line-height:18px;max-height:calc(14 * 18px + 14px);overflow-y:auto;color:var(--fg);background:none;border:0;padding:6px 8px;outline:none}
@@ -453,7 +457,7 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .tree .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
-.tree .troot{padding-left:8px;font-weight:600;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.tree .troot{padding-left:8px;font-weight:600;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}.tree .troot:first-child{margin-top:0}
 .tree .folder.changed .tname{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
 .tree .fl{font-family:var(--mono);font-weight:700;font-size:var(--fs-xs);letter-spacing:-.3px;line-height:16px}.tree .fl.long{font-size:var(--fs-2xs);letter-spacing:-.6px}
 .tree .agentdot{color:var(--hot);font-size:var(--fs-s)}
@@ -804,7 +808,7 @@ button.mtrig:hover,button.mtrig.on{background:var(--btn-hover);color:var(--fg)}
 .mlist button:hover{background:var(--btn-hover)}.mlist button.on{color:var(--accent)}
 
 /* sidebar: icon tabs, a badge when a tab needs a look */
-.stabs{height:var(--bar-h);flex-shrink:0;padding:0 8px;margin:0;overflow:visible}
+.stabs{height:var(--bar-h);flex-shrink:0;padding:0 8px;margin:0;gap:6px;overflow:visible}
 .sbadge{min-width:15px;height:15px;padding:0 4px;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font-size:var(--fs-2xs);font-weight:600;line-height:15px;text-align:center}
 .stab.bad .sbadge{background:var(--bad)}
 /* the project tab: a grouped list, like iOS settings */
@@ -850,30 +854,38 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 .ddellines .dl i{display:inline-block;width:4.5ch;margin-right:12px;padding-right:6px;text-align:right;font-style:normal;color:var(--muted);user-select:none}
 /* the review card's line keeps its height whether it shows the end button or a spinner */
 .review .rhead{min-height:22px}.review .rhead .spin{margin-left:auto}
-/* Home (Home.svelte): the workspace's name over its projects as one small boxed list, centered */
+/* Home (Home.svelte): quiet native grouped list, subtle shared ambient tint, live branch & change status */
 #home{flex:1;min-height:0;overflow:auto;background:var(--bg);display:flex}
-#home .hwrap{width:100%;max-width:420px;margin:auto;padding:48px 24px}
-#home h1{margin:0 0 14px 4px;font-size:var(--fs-xl);font-weight:700;letter-spacing:-.01em}
+#home .hwrap{width:100%;max-width:560px;margin:auto;padding:48px 24px}
+#home .hhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 4px 12px}
+#home .htitle{display:flex;flex-direction:column;gap:2px;min-width:0}
+#home h1{margin:0;font-size:var(--fs-xl);line-height:var(--lh-m);font-weight:700;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home .hstats{display:flex;align-items:center;gap:8px;font-size:var(--fs-s);line-height:var(--lh-s);color:var(--muted)}
+#home .hstats .hwarn{color:var(--warn);font-weight:500}
 #home .hgrid{display:flex;flex-direction:column;border-radius:var(--r-l);overflow:hidden}
-/* a row per project: name over its path, the arrow at the right edge; remove (✕) shows on hover just
-   before the arrow, inside the row, which highlights as one */
-#home .hrow{position:relative}#home .hrow+.hrow{border-top:1px solid var(--line)}
-#home button.hcard{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px 8px 16px;border:0;border-radius:0;background:none;font-weight:500;text-align:left}
-#home .hrow:hover button.hcard{background:color-mix(in oklab,var(--fg) 4%,transparent);transition-duration:0s}
-#home .htext{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-#home .hname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#home .hpath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-s);font-weight:400;color:var(--muted)}
-#home .hgo{flex:none;fill:none;stroke:var(--icon);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
-#home .hrow:hover .hgo{stroke:var(--fg)}
-#home button.hdel{position:absolute;top:50%;right:38px;transform:translateY(-50%);display:grid;place-items:center;width:var(--ctl-s);height:var(--ctl-s);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;transition:opacity .12s}
+#home .hrow{display:flex;align-items:center;position:relative}#home .hrow+.hrow{border-top:1px solid var(--line)}
+#home .hrow:hover{background:color-mix(in oklab,var(--fg) 4%,transparent)}
+#home button.hcard{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:56px;padding:10px 16px;border:0;border-radius:0;background:none;font-weight:500;text-align:left}
+#home .hrow:hover button.hcard{background:none}
+#home .htext{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#home .hname{font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home .hpath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-s);line-height:var(--lh-s);font-weight:400;color:var(--muted)}
+#home .hmeta{display:flex;align-items:center;gap:6px;flex:none;max-width:48%}
+#home .hbranch{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:2px 8px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--fg) 6%,transparent);color:var(--muted);font-size:var(--fs-s);line-height:var(--lh-s);font-weight:500}
+#home .hbranch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home .hbranch svg{flex:none;fill:none;stroke:var(--icon);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+#home .hbranch .hahead{flex:none;color:var(--accent);font-weight:600}
+#home .hchg{flex:none;padding:0 6px;height:var(--ctl-xs);line-height:var(--ctl-xs);border-radius:var(--r-pill);background:color-mix(in oklab,var(--warn) 16%,transparent);color:var(--warn);font-size:var(--fs-s);font-weight:600;font-variant-numeric:tabular-nums}
+#home button.hdel{flex:none;display:grid;place-items:center;width:0;height:var(--ctl-s);margin-right:0;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;overflow:hidden;transition:opacity .12s,width .12s,margin-right .12s}
 #home button.hdel svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round}
-#home .hrow:hover button.hdel,#home button.hdel:focus-visible{opacity:1}
+#home .hrow:hover button.hdel,#home button.hdel:focus-visible{width:var(--ctl-s);margin-right:10px;opacity:1}
 #home button.hdel:hover{color:var(--bad);background:color-mix(in oklab,var(--bad) 12%,transparent)}
-#home .hrow:has(button.hdel) .htext{padding-right:28px}
-#home .hws{margin:12px 4px 0}#home .hacts,#home .hadd{display:flex;align-items:center;gap:10px}
-#home .hadd input{flex:1;min-width:0;font-family:var(--mono,monospace)}
+#home .hrow:has(button.hdel):hover button.hcard{padding-right:6px}
+#home .hws{margin:12px 4px 0}#home .hacts,#home .hadd{display:flex;align-items:center;gap:8px}
+#home .hadd input{flex:1;min-width:0;font-family:var(--mono,monospace);background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:4px 10px;color:var(--fg)}
+#home .hadd input:focus{outline:none;border-color:var(--accent)}
 #home .hstale{font-weight:600}#home .hnote{margin:8px 0 0;color:var(--bad);font-size:var(--fs-s)}
-#home .hfile{margin:14px 4px 0;font-size:var(--fs-s);line-height:var(--lh-s);overflow-wrap:anywhere}
+#home .hfile{margin:12px 4px 0;font-size:var(--fs-s);line-height:var(--lh-s);overflow-wrap:anywhere}
 /* the side panel's boxes (git: project picker, commit box, changes, history): --well, soft in dark mode */
 #side .gsec{background:var(--well)}
 #side .gsec{border-color:var(--well-line)}
@@ -914,7 +926,8 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
    the sidebar), faint when every folder is folded, its chevrons closing up as it folds. */
 .ftop{flex:none;display:flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 12px}
 .ftname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-button.ftfold{display:grid;place-items:center;width:var(--ctl-s);height:var(--ctl-s);padding:0;border:0;background:none;color:var(--muted);opacity:0;transition:opacity .12s}
+button.ftfold{display:grid;place-items:center;width:var(--ctl-s);height:var(--ctl-s);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;transition:opacity .12s}
+button.ftfold.ftfloat{position:absolute;top:40px;right:10px;z-index:4;background:var(--side)}
 #side:hover button.ftfold,button.ftfold:focus-visible{opacity:1}#side:hover button.ftfold.done{opacity:.35}button.ftfold:hover{color:var(--fg);background:var(--btn-hover)}
 button.ftfold svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
