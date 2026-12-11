@@ -3,11 +3,9 @@
 // changes, boxes are added, removed or relabeled without tearing the view down.
 
 import cytoscape, { type Core, type ElementDefinition, type NodeSingular } from "cytoscape";
-import dagre from "cytoscape-dagre";
 import type { Diagram } from "./types";
 import { byId, nodeState } from "./state.svelte";
-
-cytoscape.use(dagre);
+import { applyElkLayout, cachedElkLayout, computeElkLayout, layoutCacheKey, unrouteNodeEdges } from "./elk-layout";
 
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const PAL = ["#2b7bd6", "#d9622b", "#2a9d6f", "#a35bd1", "#c79a1c", "#d1477a", "#3a9fb5", "#7a8a2a"];
@@ -63,7 +61,9 @@ export function style(): any[] {
     { selector: "node", style: { shape: "round-rectangle", "z-index-compare": "manual", "z-index": 1, label: "data(label)", "font-family": font, "font-size": 13, color: ink,
       "text-wrap": "wrap", "text-max-width": 170, "text-valign": "center", "text-halign": "center", width: "label", height: "label", padding: 12,
       "background-color": panel, "border-width": 1.3, "border-color": ink, "transition-property": "border-color, border-width, background-color, underlay-opacity", "transition-duration": 250 } },
-    { selector: "node.zone", style: { "z-index-compare": "manual", "z-index": 0, "text-valign": "top", "text-margin-y": -6, "font-weight": 700, "border-style": "dashed", "border-color": soft, "background-opacity": 0.35, "background-color": line, padding: 24 } },
+    { selector: "node.zone", style: { "z-index-compare": "manual", "z-index": 0, "text-valign": "top", "text-halign": "center", "text-margin-y": -6, "font-weight": 700, "font-size": 12,
+      "text-background-color": bg, "text-background-shape": "roundrectangle", "text-background-opacity": 0.94, "text-background-padding": 3,
+      "border-style": "dashed", "border-color": soft, "border-opacity": 0.65, "background-opacity": 0.28, "background-color": line, padding: 24 } },
     { selector: "node.outside", style: { "border-width": 0, "background-opacity": 0, color: soft, "font-style": "italic" } },
     { selector: "node.terminal", style: { shape: "ellipse", "background-color": ink, color: panel, "border-width": 0, padding: 14, "font-weight": 700 } },
     { selector: "node.carries", style: { shape: "cut-rectangle", "border-style": "dashed", "border-color": data, "border-width": 2, color: data, "background-color": data, "background-opacity": 0.06 } },
@@ -81,8 +81,8 @@ export function style(): any[] {
     { selector: "node.inview", style: { "border-color": data, "border-width": 3.5, "background-opacity": 0.18, "underlay-color": data, "underlay-opacity": 0.22, "underlay-padding": 8 } },
     // The box holding the line you're on in the code.
     { selector: "node.here", style: { "border-color": data, "border-width": 3.5, "background-color": data, "background-opacity": 0.24, "underlay-color": data, "underlay-opacity": 0.3, "underlay-padding": 9 } },
-    { selector: "edge", style: { "z-index-compare": "manual", "z-index": 2, width: 1.4, "line-color": soft, "target-arrow-color": soft, "target-arrow-shape": "triangle", "arrow-scale": 0.9,
-      "curve-style": "bezier", "control-point-step-size": 68, label: "data(label)", "font-family": font, "font-size": 11.5, color: data,
+    { selector: "edge", style: { "z-index-compare": "manual", "z-index": 2, width: 1.4, "line-color": soft, "line-opacity": 0.72, "target-arrow-color": soft, "target-arrow-shape": "triangle", "arrow-scale": 0.85,
+      "curve-style": "bezier", "control-point-step-size": 52, label: "data(label)", "font-family": font, "font-size": 11.5, color: data,
       "text-background-color": bg, "text-background-shape": "roundrectangle", "text-background-opacity": 0.96, "text-background-padding": 3,
       "text-border-width": 1, "text-border-color": line, "text-border-opacity": 0.9, "text-wrap": "wrap", "text-max-width": 140 } },
     { selector: "edge.flow", style: { "curve-style": "taxi", "taxi-direction": "downward", "taxi-turn": "70%", "taxi-turn-min-distance": 18 } },
@@ -92,10 +92,18 @@ export function style(): any[] {
     { selector: "edge.order.step", style: { visibility: "visible" } },
     { selector: "edge.next", style: { "line-style": "dashed", "line-dash-pattern": [6, 4], "curve-style": "unbundled-bezier", "control-point-distances": [240], "control-point-weights": [0.5],
       color: data, "line-color": data, "target-arrow-color": data, "font-weight": 700 } },
-    { selector: "edge.colored", style: { "line-color": "data(c)", "target-arrow-color": "data(c)", color: "data(c)", width: 1.8, "curve-style": "bezier", "control-point-step-size": 60 } },
-    { selector: "edge.aux", style: { opacity: 0.12, label: "", "source-label": "", "target-label": "" } },
+    { selector: "edge.colored", style: { "line-color": "data(c)", "target-arrow-color": "data(c)", color: "data(c)", width: 1.7, opacity: 0.85, "curve-style": "bezier", "control-point-step-size": 60 } },
+    { selector: "edge.routed", style: { "curve-style": "round-segments", "edge-distances": "node-position", "segment-weights": "data(sw)", "segment-distances": "data(sd)", "segment-radii": 12,
+      "source-endpoint": "data(sep)", "target-endpoint": "data(tep)", label: "data(label)", "source-label": "", "target-label": "", "text-margin-x": "data(lx)", "text-margin-y": "data(ly)" } },
+    { selector: "edge.routed-straight", style: { "curve-style": "straight", "source-endpoint": "data(sep)", "target-endpoint": "data(tep)",
+      label: "data(label)", "source-label": "", "target-label": "", "text-margin-x": "data(lx)", "text-margin-y": "data(ly)" } },
+    { selector: "edge.placed-label", style: { "text-margin-x": "data(lx)", "text-margin-y": "data(ly)", "font-size": 10.5, "text-max-width": 120 } },
+    { selector: "edge.aux", style: { opacity: 0.12, label: "", "source-label": "", "target-label": "", "curve-style": "bezier", "control-point-step-size": 36 } },
+    { selector: "edge.aux.aux-bus", style: { "curve-style": "round-segments", "edge-distances": "node-position", "segment-weights": "data(sw)", "segment-distances": "data(sd)", "segment-radii": 10,
+      "source-endpoint": "data(sep)", "target-endpoint": "data(tep)", "text-margin-x": "data(lx)", "text-margin-y": "data(ly)" } },
+    { selector: "edge.aux.next", style: { "curve-style": "unbundled-bezier", "control-point-distances": [120], "control-point-weights": [0.5] } },
     { selector: "edge.aux.hl", style: { opacity: 1, label: "data(label)" } },
-    { selector: "edge.hl", style: { "line-color": data, "target-arrow-color": data, width: 2.4 } },
+    { selector: "edge.hl", style: { "line-color": data, "line-opacity": 1, "target-arrow-color": data, width: 2.2, opacity: 1, "z-index": 10 } },
     { selector: ".faded", style: { opacity: 0.2 } },
   ];
 }
@@ -125,14 +133,32 @@ export function fitCapped(cy: Core, pad = 30) {
   if (cy.zoom() > 1) { cy.zoom(1); cy.center(); }
 }
 
-function layout(cy: Core, d: Diagram, positions?: Record<string, { x: number; y: number }>) {
-  const df = d.kind === "dataflow";
-  cy.elements().not(".next").layout({ name: "dagre", rankDir: "TB", nodeSep: df ? 120 : 88, rankSep: df ? 150 : 84, edgeSep: df ? 50 : 36, padding: 28 } as any).run();
-  if (d.kind === "loop") { // the carried state sits beside the loop, not in it
-    const bb = cy.nodes().not(".carries").boundingBox({});
-    cy.nodes(".carries").forEach((n, i) => { n.position({ x: bb.x2 + 140, y: bb.y1 + bb.h / 2 + i * 70 }); });
+function layout(cy: Core, d: Diagram, positions?: Record<string, { x: number; y: number }>, fit = true) {
+  const key = layoutCacheKey(cy, shapeKey(d));
+  const run = ((cy.scratch("_layoutRun") as number) ?? 0) + 1;
+  cy.scratch("_layoutRun", run);
+  const finish = (res: Awaited<ReturnType<typeof computeElkLayout>>) => {
+    if (cy.destroyed() || cy.scratch("_layoutRun") !== run) return;
+    applyElkLayout(cy, d, res, positions);
+    const el = cy.container();
+    if (el && el.style.visibility === "hidden") el.style.visibility = "";
+    if (fit) {
+      cy.minZoom(0.1);
+      fitCapped(cy);
+      cy.minZoom(Math.min(cy.zoom() * 0.85, 1));
+    }
+  };
+  const hit = cachedElkLayout(key);
+  if (hit) {
+    finish(hit);
+    return;
   }
-  if (positions) cy.nodes().forEach((n) => { if (positions[n.id()] && !n.isParent()) n.position(positions[n.id()]); });
+  const el = cy.container();
+  if (el) el.style.visibility = "hidden";
+  computeElkLayout(cy, d, key).then(finish, (err) => {
+    console.error("ELK layout failed:", err);
+    if (el && el.style.visibility === "hidden") el.style.visibility = "";
+  });
 }
 
 // The library draws each box and label once into a bitmap at a few zoom steps (powers of two) and
@@ -173,8 +199,7 @@ export function buildCy(container: HTMLElement, d: Diagram, positions?: Record<s
     cy.zoom({ level: cy.zoom() * Math.exp(-px * (e.ctrlKey ? 0.01 : 0.002)), renderedPosition: { x: e.clientX - r.left, y: e.clientY - r.top } });
   }, { passive: false });
   cy.scratch("_shape", shapeKey(d)); cy.scratch("_id", d.id);
-  layout(cy, d, positions);
-  fitCapped(cy);
+  layout(cy, d, positions, true);
   cy.scratch("_manual", false);
   const mark = () => cy.scratch("_manual", true);
   container.addEventListener("wheel", mark, { passive: true });
@@ -208,8 +233,8 @@ export function syncCy(cy: Core, d: Diagram, positions?: Record<string, { x: num
         if (x.empty()) continue;
         if (x.data("label") !== el.data.label) x.data("label", el.data.label);
         if (el.data.c !== undefined && x.data("c") !== el.data.c) x.data("c", el.data.c);
-        // Classes the page adds on top (picked, in this file, on screen) stay.
-        const keep = ["picked", "infile", "inview", "here"].filter((c) => x.hasClass(c)).map((c) => " " + c).join("");
+        // Classes the page adds on top (picked, in this file, on screen, ELK routes) stay.
+        const keep = ["picked", "infile", "inview", "here", "routed", "routed-straight", "placed-label", "aux-bus"].filter((c) => x.hasClass(c)).map((c) => " " + c).join("");
         const cls = (el.classes ?? "") + keep;
         if ((x.classes() as unknown as string[]).join(" ") !== cls.trim()) x.classes(cls);
       }
@@ -219,9 +244,8 @@ export function syncCy(cy: Core, d: Diagram, positions?: Record<string, { x: num
   const changedDiagram = cy.scratch("_id") !== d.id;
   cy.scratch("_shape", key); cy.scratch("_id", d.id);
   cy.batch(() => { cy.elements().remove(); cy.add(els); });
-  layout(cy, d, positions);
   if (changedDiagram) cy.scratch("_manual", false);
-  if (!cy.scratch("_manual")) fitCapped(cy);
+  layout(cy, d, positions, !cy.scratch("_manual"));
   return true;
 }
 
@@ -244,8 +268,7 @@ export function positionsOf(cy: Core) {
 
 // Lay the boxes out again (after "reset layout") and fit.
 export function relayout(cy: Core, d: Diagram, positions?: Record<string, { x: number; y: number }>) {
-  layout(cy, d, positions);
-  fitCapped(cy);
+  layout(cy, d, positions, true);
 }
 
 // ---- placing boxes by hand ------------------------------------------------------------
@@ -274,6 +297,7 @@ export function snapWhileDragging(cy: Core, onGuides: (g: Guides | null) => void
   cy.on("drag", "node", (e) => {
     const n = e.target as NodeSingular;
     if (!raw || n.isParent() || cy.nodes(":grabbed").length > 1) return;
+    unrouteNodeEdges(n);
     const p = at(n);
     raw.x += p.x - last.x; raw.y += p.y - last.y; // where the mouse puts it, before snapping
     let x = raw.x, y = raw.y;
@@ -303,6 +327,7 @@ export function nudge(cy: Core, id: string, key: string, big: boolean) {
   const step = big ? 10 : 1;
   const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[key];
   if (!d || !n.length || n.isParent()) return false;
+  unrouteNodeEdges(n);
   n.position({ x: n.position("x") + d[0], y: n.position("y") + d[1] });
   return true;
 }

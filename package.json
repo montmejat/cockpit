@@ -56,6 +56,7 @@
     "codemirror": "^6.0.2",
     "cytoscape": "^3.35.0",
     "cytoscape-dagre": "^4.1.0",
+    "elkjs": "^0.12.2",
     "highlight.js": "^11.12.0",
     "node-pty": "^1.1.0",
     "protobufjs": "^8.8.1",

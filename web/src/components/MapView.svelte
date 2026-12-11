@@ -56,8 +56,8 @@
     if (!diagram) return;
     const pos = M.layout?.[diagram.id];
     JSON.stringify(diagram); // follow every part of it
-    if (!cy) { cy = buildCy(area, diagram, pos); wire(cy); cy.minZoom(Math.min(cy.zoom() * 0.85, 1)); }
-    else if (syncCy(cy, diagram, pos)) cy.minZoom(Math.min(cy.zoom() * 0.85, 1));
+    if (!cy) { cy = buildCy(area, diagram, pos); wire(cy); }
+    else syncCy(cy, diagram, pos);
     legendItems = legend(cy);
   });
   // What's changing moved (uncommitted code, the agent's files): restyle only.
@@ -175,7 +175,7 @@
   // The library remembers where its box is on screen. If the mouse moves while a zoom animation
   // scales the box, clicks would land off target: measure again once it ends.
   const settle = () => cy?.resize();
-  const swap = (id: string) => { const nd = byId(id)!; t.id = id; t.code = null; if (cy) { cy.scratch("_hold", true); syncCy(cy, nd, M.layout?.[id]); cy.minZoom(Math.min(cy.zoom() * 0.85, 1)); cy.scratch("_hold", false); legendItems = legend(cy); } };
+  const swap = (id: string) => { const nd = byId(id)!; t.id = id; t.code = null; if (cy) { cy.scratch("_hold", true); syncCy(cy, nd, M.layout?.[id]); cy.scratch("_hold", false); legendItems = legend(cy); } };
 
   // Where going into a box leads: a diagram before code. The box's own detail diagram; else the
   // detail diagram of a zone around it (a zone like "RT thread" stands for a whole diagram, its
