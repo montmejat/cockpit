@@ -1,5 +1,5 @@
 /* cockpit, one view: sidebar (files, git) | center tabs (map, files, commits) over the terminal drawer | right panel (chat, details). */
-:root{--head:#f3f3f5;--side:#f3f3f5;--btn:var(--card);--btn-hover:color-mix(in oklab,var(--fg) 5%,var(--card));--btn-line:var(--line);
+:root{--head:#f3f3f5;--side:#f3f3f5;--btn:color-mix(in oklab,var(--fg) 7%,transparent);--btn-hover:color-mix(in oklab,var(--fg) 12%,transparent);--btn-line:transparent;--tint:color-mix(in oklab,var(--fg) 5%,transparent);
 --fs-2xs:9px;--fs-xs:11px;--fs-s:12px;--fs-m:13px;--fs-l:15px;--fs-xl:17px;--fs-code:13px;
 --bar-h:36px;--lh-s:16px;--lh-m:20px;--ctl:26px;--ctl-s:22px;--ctl-xs:18px;--r-xs:3px;--r-s:4px;--r-m:6px;--r-l:10px;--r-pill:999px;
 --shadow-raise:0 1px 2px rgb(0 0 0 / .10),0 1px 1px rgb(0 0 0 / .04);--shadow-pop:0 8px 24px rgb(0 0 0 / .14),0 2px 6px rgb(0 0 0 / .05);--shadow-modal:0 16px 48px rgb(0 0 0 / .22);
@@ -9,13 +9,13 @@
 --k:#a626a4;--s:#2a8a3e;--n:#b76b01;--c:#8a929a;--t:#2b6cb0;--f:#3a57c9;--sel:#dce8f9;--edge:rgb(0 0 0 / .12);--rev:#8250df;
 --guide:color-mix(in oklab,var(--fg) 13%,transparent);--fi-blue:#3b82c4;--fi-yellow:#b08800;--fi-orange:#d9682b;--fi-green:#3f9a3a;--fi-purple:#8a5cc9;--fi-red:#cc3e44;--fi-teal:#1f9a9a}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--head:#181818;--side:#181818;--bg:#1f1f1f;--fg:#e4e4e7;--muted:#98989f;--icon:#b0b0b8;--line:rgb(255 255 255 / .09);--card:#262629;--well:var(--card);--well-line:var(--line);--accent:#3794ff;
---btn:var(--card);--btn-hover:#2f2f34;--btn-line:var(--line);
---shadow-raise:0 1px 2px rgb(0 0 0 / .45),inset 0 1px 0 rgb(255 255 255 / .05);--shadow-pop:0 8px 28px rgb(0 0 0 / .56);--shadow-modal:0 16px 48px rgb(0 0 0 / .66);
+--btn:color-mix(in oklab,var(--fg) 8%,transparent);--btn-hover:color-mix(in oklab,var(--fg) 13%,transparent);--btn-line:transparent;
+--shadow-raise:0 1px 2px rgb(0 0 0 / .45);--shadow-pop:0 8px 28px rgb(0 0 0 / .56);--shadow-modal:0 16px 48px rgb(0 0 0 / .66);
 --ok:#3ec79c;--warn:#f0b43c;--bad:#f06a5f;--hot:#ff7a3d;--add-bg:#14301f;--del-bg:#3a1a19;--add:#6fd49a;--del:#ff8a80;
 --k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:rgb(255 255 255 / .10);--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}}
 :root[data-theme="dark"]{--head:#181818;--side:#181818;--bg:#1f1f1f;--fg:#e4e4e7;--muted:#98989f;--icon:#b0b0b8;--line:rgb(255 255 255 / .09);--card:#262629;--well:var(--card);--well-line:var(--line);--accent:#3794ff;
---btn:var(--card);--btn-hover:#2f2f34;--btn-line:var(--line);
---shadow-raise:0 1px 2px rgb(0 0 0 / .45),inset 0 1px 0 rgb(255 255 255 / .05);--shadow-pop:0 8px 28px rgb(0 0 0 / .56);--shadow-modal:0 16px 48px rgb(0 0 0 / .66);
+--btn:color-mix(in oklab,var(--fg) 8%,transparent);--btn-hover:color-mix(in oklab,var(--fg) 13%,transparent);--btn-line:transparent;
+--shadow-raise:0 1px 2px rgb(0 0 0 / .45);--shadow-pop:0 8px 28px rgb(0 0 0 / .56);--shadow-modal:0 16px 48px rgb(0 0 0 / .66);
 --ok:#3ec79c;--warn:#f0b43c;--bad:#f06a5f;--hot:#ff7a3d;--add-bg:#14301f;--del-bg:#3a1a19;--add:#6fd49a;--del:#ff8a80;
 --k:#d38cf2;--s:#8fd18f;--n:#f0b46a;--c:#6b737c;--t:#7cb7ff;--f:#8aa6ff;--sel:#24364f;--edge:rgb(255 255 255 / .10);--rev:#b392f0;--fi-blue:#5fa8e0;--fi-yellow:#d6c14a;--fi-orange:#e8894f;--fi-green:#8dc149;--fi-purple:#a982e0;--fi-red:#e5535a;--fi-teal:#4fc1c1;color-scheme:dark}
 *{box-sizing:border-box}
@@ -71,7 +71,7 @@ header{position:relative}
 .warn{color:var(--warn)}.bad{color:var(--bad)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:0}
 .st-working{background:var(--ok)}.st-partial{background:var(--warn)}.st-broken{background:var(--bad)}.st-planned{background:transparent;border:1px dashed var(--muted)}
-.feat{padding:7px 0;border-top:1px solid var(--line)}.fdesc{color:var(--muted);font-size:var(--fs-m)}
+.feat{padding:7px 0}.fdesc{color:var(--muted);font-size:var(--fs-m)}
 .fnote{font-size:var(--fs-m);border-left:2px solid var(--warn);padding-left:7px;margin-top:3px}
 .fmods{font-size:var(--fs-s);margin-top:3px;display:flex;flex-wrap:wrap;gap:2px 8px}
 .trow{display:flex;justify-content:space-between;gap:8px;padding:2px 0;font-size:var(--fs-m);border-top:1px solid var(--line)}
@@ -129,8 +129,8 @@ button.gitfile.gswf{display:flex;align-items:baseline;gap:6px;padding:1px 0;marg
 button.gitfile.gswf:hover{background:none}button.gitfile.gswf:hover .gname{text-decoration:underline}
 .grow-row .msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
 .grow-row .sha{color:var(--muted);margin-right:6px}
-.ref{font-size:var(--fs-xs);border-radius:var(--r-xs);padding:0 4px;margin-right:4px;border:1px solid var(--accent);color:var(--accent)}
-.ref.head{background:var(--accent);color:var(--card)}.ref.remote{border-color:var(--muted);color:var(--muted)}
+.ref{font-size:var(--fs-xs);border-radius:var(--r-xs);padding:0 4px;margin-right:4px;border:1px solid transparent;background:color-mix(in oklab,var(--accent) 12%,transparent);color:var(--accent)}
+.ref.head{background:var(--accent);color:var(--card)}.ref.remote{background:var(--tint);color:var(--muted)}
 
 /* diagrams */
 /* the map's dotted surface; the code view over it (#zcode) draws the same dots, lined up, so the card floats on one surface */
@@ -148,15 +148,17 @@ button.gitfile.gswf:hover{background:none}button.gitfile.gswf:hover .gname{text-
 .guide{position:absolute;z-index:5;pointer-events:none;background:var(--accent);opacity:.7}.guide.gx{width:1px}.guide.gy{height:1px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 12px 10px;font-size:var(--fs-s);color:var(--muted)}
 .zhint{font-size:var(--fs-s)}
-.legend .sw{display:inline-block;width:14px;height:10px;margin-right:5px;vertical-align:-1px;border-radius:var(--r-xs);border:1px solid var(--fg);background:var(--card)}
-.sw.focus{border-color:var(--hot);background:color-mix(in oklab,var(--hot) 15%,var(--card))}
-.sw.zoomable{border-style:double;border-width:4px}
+/* Swatches for the diagram's kinds of box, drawn with fills, not outlines: a 1px line here would
+   fall between screen pixels at 1.25 (lib/crisp.ts). Hatching stands for a dashed box. */
+.legend .sw{display:inline-block;width:14px;height:10px;margin-right:5px;vertical-align:-1px;border-radius:var(--r-xs);background:color-mix(in oklab,var(--fg) 22%,transparent)}
+.sw.focus{background:color-mix(in oklab,var(--hot) 45%,transparent)}
+.sw.zoomable{background:linear-gradient(var(--card),var(--card)) 50%/8px 4px no-repeat,var(--fg)}
 .sw.terminal{border-radius:var(--r-m);background:var(--fg)}
-.sw.carries{border-style:dashed;border-color:var(--accent)}
-.sw.total{border-color:var(--accent);border-radius:var(--r-s);background:color-mix(in oklab,var(--accent) 15%,var(--card))}
-.sw.next{border:0;border-top:2px dashed var(--accent);border-radius:0;height:0;vertical-align:3px}
-.sw.live{border-color:var(--hot);box-shadow:0 0 6px var(--hot)}
-.sw.unc{border-style:dashed;border-color:var(--warn)}
+.sw.carries{background:repeating-linear-gradient(135deg,var(--accent) 0 2px,transparent 2px 4px)}
+.sw.total{border-radius:var(--r-s);background:color-mix(in oklab,var(--accent) 35%,transparent)}
+.sw.next{border-radius:0;height:2px;vertical-align:3px;background:repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 7px)}
+.sw.live{background:var(--hot);box-shadow:0 0 6px var(--hot)}
+.sw.unc{background:repeating-linear-gradient(135deg,var(--warn) 0 2px,transparent 2px 4px)}
 #tip{position:absolute;z-index:7;max-width:340px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:8px 10px;font-size:var(--fs-m);box-shadow:var(--shadow-pop);pointer-events:none}
 
 /* inspector */
@@ -202,18 +204,18 @@ header .revpill button{border:0;background:none;color:var(--muted);padding:0 5px
 #canvas[hidden],#codeview[hidden]{display:none}
 /* min-width:0: a long line scrolls inside the view instead of widening the page (and the view follows the panels' widths) */
 #codeview{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--card)}
-.dhead{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dhead{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--head);flex-wrap:wrap}
 .dhead .path{font-weight:600;word-break:break-all}
-.dhead .seg{display:flex}.dhead .seg button{border-radius:0;margin-left:-1px;color:var(--muted)}
+.dhead .seg{display:flex}.dhead .seg button{border-radius:0;color:var(--muted)}
 .dhead .seg button:first-child{border-radius:var(--r-s) 0 0 var(--r-s)}.dhead .seg button:last-child{border-radius:0 var(--r-s) var(--r-s) 0}
 .dhead .seg button.on{color:var(--fg);background:var(--bg);font-weight:600}
 .dhead .inchips{display:flex;gap:6px;flex-wrap:wrap;width:100%;font-size:var(--fs-s)}
-.dhead .inchips a{border:1px solid var(--line);border-radius:var(--r-pill);padding:0 8px}
+.dhead .inchips a{background:var(--tint);border-radius:var(--r-pill);padding:0 8px}
 .dbody{flex:1;overflow:auto}
-.commitmeta{padding:10px 14px;border-bottom:1px solid var(--line)}.commitmeta pre{white-space:pre-wrap;margin:6px 0 0;color:var(--muted);font:inherit}
+.commitmeta{padding:10px 14px}.commitmeta pre{white-space:pre-wrap;margin:6px 0 0;color:var(--muted);font:inherit}
 table.code{border-collapse:collapse;width:100%;font-size:var(--fs-code);line-height:var(--lh-m)}
 table.code td{padding:0 10px;white-space:pre;vertical-align:top}
-table.code td.ln{color:var(--muted);text-align:right;user-select:none;width:1%;padding:0 8px;border-right:1px solid var(--line);opacity:.8}
+table.code td.ln{color:var(--muted);text-align:right;user-select:none;width:1%;padding:0 8px;background:var(--tint);opacity:.8}
 table.code tr.hl td{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 table.code tr.hl td.ln{color:var(--accent);opacity:1}
 table.code tr.add td.c{background:var(--add-bg)}table.code tr.add td.ln{background:color-mix(in oklab,var(--add-bg) 70%,transparent)}
@@ -221,7 +223,7 @@ table.code tr.del td.c{background:var(--del-bg)}table.code tr.del td.ln{backgrou
 table.code tr.hunk td{background:var(--bg);color:var(--muted);padding:3px 10px}
 table.code td.sg{width:1%;padding:0 4px;color:var(--muted);user-select:none}
 tr.add td.sg{color:var(--add)}tr.del td.sg{color:var(--del)}
-.fhead{position:sticky;top:0;z-index:1;background:var(--card);padding:6px 12px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);font-weight:600}
+.fhead{position:sticky;top:0;z-index:1;background:var(--head);padding:6px 12px;font-weight:600}
 .dnote{padding:14px;color:var(--muted)}
 .hljs-keyword,.hljs-meta{color:var(--k)}.hljs-string,.hljs-char{color:var(--s)}.hljs-number,.hljs-literal{color:var(--n)}
 .hljs-comment,.hljs-doctag{color:var(--c);font-style:italic}.hljs-type,.hljs-built_in,.hljs-class .hljs-title{color:var(--t)}
@@ -241,7 +243,7 @@ tr.add td.sg{color:var(--add)}tr.del td.sg{color:var(--del)}
 details.more{margin:8px 0}details.more>summary{cursor:pointer;color:var(--muted);font-size:var(--fs-s);list-style:none}
 details.more>summary::before{content:"▸ "}details.more[open]>summary::before{content:"▾ "}
 details.more>summary::-webkit-details-marker,details.row>summary::-webkit-details-marker{display:none}
-details.row{border-top:1px solid var(--line)}details.row>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;padding:4px 0}
+details.row{margin:0}details.row>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:baseline;padding:4px 0}
 details.row>summary:hover{color:var(--accent)}
 .rname{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}details.row[open] .rname{white-space:normal}.rnote{color:var(--warn);font-size:var(--fs-s);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .rcount{margin-left:auto;flex:none;color:var(--muted);font-size:var(--fs-s)}
@@ -276,7 +278,7 @@ table.code tr.cur td.ln{color:var(--fg);font-weight:600}table.code tr.cur td.c{b
 /* semantic zoom */
 #canvas{overflow:hidden}
 .pane{overflow:hidden}
-#crumbs{position:absolute;top:8px;left:12px;z-index:6;display:flex;align-items:center;white-space:nowrap;font-size:var(--fs-m);background:color-mix(in oklab,var(--card) 85%,transparent);padding:3px 10px;border-radius:var(--r-pill);border:1px solid var(--line)}
+#crumbs{position:absolute;top:8px;left:12px;z-index:6;display:flex;align-items:center;white-space:nowrap;font-size:var(--fs-m);background:color-mix(in oklab,var(--card) 85%,transparent);padding:3px 10px;border-radius:var(--r-pill);border:1px solid transparent}
 #crumbs a{color:var(--muted)}#crumbs a:hover{color:var(--accent)}#crumbs b{font-weight:600}
 #crumbs .csep{margin:0 8px}
 #pane-main .ptitle .pname{visibility:hidden}
@@ -336,14 +338,14 @@ button.ccopyb{flex:none;height:var(--ctl);padding:0 8px;border:0;background:none
 .cchips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
 .cinput .cchips.pending{flex-wrap:wrap;gap:4px;min-width:0;margin:0;overflow:hidden}
 .cinput .cchip{flex:0 1 auto;min-width:0;gap:2px;padding:0 2px 0 7px;border:0;border-radius:var(--r-s);background:color-mix(in oklab,var(--fg) 7%,transparent);font-family:inherit;font-size:var(--fs-xs);line-height:var(--ctl-s);color:var(--muted);cursor:default}
-.cinput .cchip.cview{background:none;box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--fg) 12%,transparent)}
+.cinput .cchip.cview{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 .cinput .cchip.bad{color:var(--bad)}
 .cinput button.cchip.cadd{padding:0 7px;font-weight:inherit;background:none;opacity:.7;cursor:pointer}.cinput button.cchip.cadd:hover{opacity:1;background:color-mix(in oklab,var(--fg) 7%,transparent)}
 .cinput .cchip button svg{display:block;stroke:currentColor;stroke-width:1;stroke-linecap:round}
 .cinput .cchip button{flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border-radius:var(--r-s);display:grid;place-items:center;opacity:.6}.cinput .cchip button:hover{opacity:1;background:color-mix(in oklab,var(--fg) 12%,transparent)}
-.cchip{position:relative;display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 8px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);font:var(--fs-s)/18px "JetBrains Mono",ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cchip.bad{border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
-.cchip.cview{border-style:dashed}
+.cchip{position:relative;display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:2px 8px;border:1px solid transparent;border-radius:var(--r-m);background:var(--tint);font:var(--fs-s)/18px "JetBrains Mono",ui-monospace,monospace;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cchip.bad{background:color-mix(in oklab,var(--bad) 12%,transparent)}
+.cchip.cview{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 .cchip button{padding:0 2px;border:0;background:none;color:var(--muted);font-size:var(--fs-m);line-height:1;cursor:pointer}.cchip button:hover{color:var(--fg)}
 .cthumb{position:relative}.cthumb button{position:absolute;top:-6px;right:-6px;display:grid;place-items:center;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border-radius:50%;border:0;background:var(--fg);color:var(--bg);font-size:var(--fs-s);line-height:1}
 .ctext p{margin:4px 0}.ctext ul,.ctext ol{margin:4px 0;padding-left:28px}.ctext li ul,.ctext li ol{margin:2px 0;padding-left:20px}.ctext ul>li::marker{font-size:var(--fs-xs)}.ctext h4{margin:8px 0 2px;font-size:var(--fs-m)}
@@ -374,7 +376,7 @@ button.ccopyb{flex:none;height:var(--ctl);padding:0 8px;border:0;background:none
 .cnote{color:var(--muted);font-style:italic;font-size:var(--fs-s)}.cnote.bad{color:var(--bad)}
 .cempty{color:var(--fg);padding:16px 4px}.cempty p{margin:0 0 10px}.cempty .crow{gap:12px}.cempty .crow button{margin-top:0}.cempty .crow button.link{color:var(--muted)}.cempty .crow button.link:hover{color:var(--fg);text-decoration:none}
 .composer{padding:8px}
-.cinput{background:var(--well);border:1px solid var(--well-line);border-radius:var(--r-l);cursor:text;transition:border-color .15s}.cinput:focus-within{border-color:var(--accent)}
+.cinput{background:var(--tint);border:1px solid transparent;border-radius:var(--r-l);cursor:text;transition:background-color .15s}.cinput:focus-within{background:var(--card)}
 .cinput .cthumbs.pending{margin:0;padding:6px 6px 0}
 .cinput .cchips.pending{padding:0 6px 6px}
 .composer textarea{display:block;width:100%;box-sizing:border-box;resize:none;font:inherit;font-size:var(--fs-m);line-height:18px;max-height:calc(14 * 18px + 14px);overflow-y:auto;color:var(--fg);background:none;border:0;padding:6px 8px;outline:none}
@@ -550,7 +552,7 @@ button.csess{align-items:flex-start;text-align:left}
 .gitfile .mark{margin-left:0;flex:none}
 button.gitfile{padding:2px 12px}button.tpick{padding:3px 12px}
 /* diagrams list (over the map) */
-#crumbs button.dtoggle{display:inline-flex;align-items:center;color:var(--muted);background:none;border:0;border-right:1px solid var(--line);border-radius:0;padding:0 8px 0 0;margin-right:8px;font-size:var(--fs-m)}
+#crumbs button.dtoggle{display:inline-flex;align-items:center;color:var(--muted);background:none;border:0;border-radius:0;padding:0 8px 0 0;margin-right:8px;font-size:var(--fs-m)}
 #crumbs button.dtoggle:hover,#crumbs button.dtoggle.on{color:var(--accent)}
 /* uncommitted changes reach diagrams: the same amber as a changed box, orange while the agent edits */
 .dchg{display:inline-block;min-width:16px;height:16px;padding:0 4px;margin-left:6px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--warn) 22%,transparent);color:var(--warn);font-size:var(--fs-xs);font-weight:600;line-height:16px;text-align:center;vertical-align:1px}
@@ -582,8 +584,8 @@ button.gitfile{padding:2px 12px}button.tpick{padding:3px 12px}
 
 /* the palette: open a file by name, search the project */
 #palette{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.18);display:flex;justify-content:center;align-items:flex-start;padding:10vh 16px 0}
-#palette .pbox{width:min(720px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--shadow-modal);overflow:hidden}
-#palette .pin{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#palette .pbox{width:min(720px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--card);border-radius:var(--r-l);box-shadow:var(--shadow-modal);overflow:hidden}
+#palette .pin{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--tint)}
 #palette input[type=text]{flex:1;font:inherit;font-size:var(--fs-m);color:var(--fg);background:none;border:0;outline:0;min-width:0}
 #palette .pin label{font-size:var(--fs-s);color:var(--muted);display:flex;gap:3px;align-items:center;cursor:pointer}
 .pver{margin:8px 12px 0;font-size:var(--fs-xs);color:var(--muted)}
@@ -597,7 +599,7 @@ button.gitfile{padding:2px 12px}button.tpick{padding:3px 12px}
 #palette .pnote{padding:8px 12px;color:var(--muted);font-size:var(--fs-m)}
 
 /* the file's language server, in the editor's header */
-.dhead .lsp{font-size:var(--fs-s);border:1px solid var(--line);border-radius:var(--r-pill);padding:0 7px;color:var(--muted);cursor:default}
+.dhead .lsp{font-size:var(--fs-s);background:var(--tint);border-radius:var(--r-pill);padding:0 7px;color:var(--muted);cursor:default}
 .dhead .lsp.ready{color:var(--ok);border-color:color-mix(in oklab,var(--ok) 40%,transparent)}
 
 /* the project name: a menu to open another folder (desktop app) */
@@ -686,8 +688,8 @@ button.gpbtn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 .gact.thrask{width:auto;padding:0 6px;font-size:var(--fs-s);color:var(--accent)}
 /* commit */
 .commitbox{display:flex;flex-direction:column;gap:6px;margin:4px 8px 6px}
-.commitbox textarea{font:inherit;font-size:var(--fs-m);resize:vertical;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--fg)}
-.commitbox textarea:focus{outline:none;border-color:var(--accent)}
+.commitbox textarea{font:inherit;font-size:var(--fs-m);resize:vertical;min-height:40px;padding:6px 8px;border:1px solid transparent;border-radius:var(--r-m);background:var(--tint);color:var(--fg)}
+.commitbox textarea:focus{outline:none;background:var(--card)}
 .commitbtn{height:var(--ctl);background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600;padding:0 8px}
 .commitbtn:hover{background:color-mix(in oklab,var(--accent) 88%,var(--shade))}
 .commitbtn:disabled{background:var(--btn);color:var(--muted);border-color:transparent;font-weight:500;opacity:1}
@@ -730,7 +732,7 @@ button.gall{font-size:var(--fs-s);padding:0 6px;color:var(--muted);background:no
 /* history: graph, refs, subject (hash, date and all refs in the tooltip) */
 .grow-row{gap:2px}
 .grow-row .ref{display:inline-block;max-width:11ch;overflow:hidden;text-overflow:ellipsis;vertical-align:-3px;white-space:nowrap}
-.ref.synced::after{content:" ⇅";opacity:.7}.ref.more{border-color:var(--line);color:var(--muted)}
+.ref.synced::after{content:" ⇅";opacity:.7}.ref.more{background:var(--tint);color:var(--muted)}
 
 /* Guardrails tab (Guardrails.svelte): rules in layers, narrowing from design down to prose, then the checks */
 #guardrails{flex:1;min-height:0;overflow:auto;background:var(--card);padding:18px 24px 40px}
@@ -741,21 +743,21 @@ button.gall{font-size:var(--fs-s);padding:0 6px;color:var(--muted);background:no
 #guardrails h2 .mtrig{font-size:inherit;font-weight:inherit;color:inherit;margin-left:-8px}#guardrails h2 .mlist{font-weight:400}
 .gtop .projpick .mtrig{height:var(--ctl-s);padding:0 6px;margin-left:-6px;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
 #guardrails .okc{color:var(--ok)}
-#guardrails .gtrust{margin:12px 0 16px;padding:10px 14px;border:1px solid var(--warn);border-radius:var(--r-l)}#guardrails .gtrust p{margin:0}#guardrails .gtrust ul{margin:6px 0 10px;padding-left:18px}#guardrails .gtrust li{margin:2px 0}
+#guardrails .gtrust{margin:12px 0 16px;padding:10px 14px;background:color-mix(in oklab,var(--warn) 10%,transparent);border-radius:var(--r-l)}#guardrails .gtrust p{margin:0}#guardrails .gtrust ul{margin:6px 0 10px;padding-left:18px}#guardrails .gtrust li{margin:2px 0}
 #guardrails code{font-size:var(--fs-s)}
 .gproblems{margin:6px 0 12px;padding-left:18px;font-size:var(--fs-m)}
 .pyramid{display:flex;flex-direction:column;align-items:center;gap:6px;margin:14px 0 22px}
-.band{width:var(--w);min-width:min(520px,100%);border:1px solid var(--line);border-left:3px solid var(--lc);border-radius:var(--r-l);padding:8px 12px;background:color-mix(in oklab,var(--lc) 5%,var(--card))}
+.band{width:var(--w);min-width:min(520px,100%);border-radius:var(--r-l);padding:8px 12px;background:color-mix(in oklab,var(--lc) 10%,var(--card))}
 .b-design{--lc:var(--ok)}.b-static{--lc:var(--accent)}.b-verification{--lc:var(--rev)}.b-prose{--lc:var(--warn)}
 .band .bhead{display:flex;align-items:baseline;gap:10px;font-size:var(--fs-m)}.band .bhead b{font-size:var(--fs-m);color:var(--lc)}
 .rules{display:flex;flex-direction:column;gap:2px;margin-top:6px}
 .rule summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:3px 4px;border-radius:var(--r-s);font-size:var(--fs-m)}
 .rule summary::-webkit-details-marker{display:none}.rule summary:hover{background:var(--btn)}
 .rule .rtext{flex:1;min-width:0}
-.rdot{width:8px;height:8px;border-radius:50%;flex:none;border:1px solid var(--muted)}
-.r-ok .rdot{background:var(--ok);border-color:var(--ok)}.r-bad .rdot{background:var(--bad);border-color:var(--bad)}.r-prose .rdot{border-style:dashed;border-color:var(--warn)}
-#guardrails .cchip{font-size:var(--fs-xs);border:1px solid var(--line);border-radius:var(--r-pill);padding:0 7px;color:var(--muted);flex:none}
-#guardrails .cchip.ok{border-color:color-mix(in oklab,var(--ok) 50%,var(--line));color:var(--ok)}#guardrails .cchip.bad{border-color:var(--bad);color:var(--bad)}
+.rdot{width:8px;height:8px;border-radius:50%;flex:none;background:color-mix(in oklab,var(--muted) 45%,transparent)}
+.r-ok .rdot{background:var(--ok)}.r-bad .rdot{background:var(--bad)}.r-prose .rdot{background:color-mix(in oklab,var(--warn) 55%,transparent)}
+#guardrails .cchip{font-size:var(--fs-xs);border-radius:var(--r-pill);padding:1px 8px;color:var(--muted);flex:none}
+#guardrails .cchip.ok{background:color-mix(in oklab,var(--ok) 12%,transparent);color:var(--ok)}#guardrails .cchip.bad{background:color-mix(in oklab,var(--bad) 12%,transparent);color:var(--bad)}
 .rule .why{margin:2px 0 2px 20px;font-size:var(--fs-m)}.rule .rmeta{margin:0 0 6px 20px;font-size:var(--fs-s);display:flex;gap:10px}
 .band .files{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:var(--fs-s)}
 #guardrails .files .chip.weak{border-style:dashed}
@@ -790,7 +792,7 @@ button.ibtn:hover,button.ibtn.on{background:var(--btn-hover);color:var(--fg)}
 .seg:has(.segx){padding-right:4px}.seg.fill{flex:1;max-width:none;padding:0 6px}
 .seg:hover{color:var(--fg);background:var(--btn)}
 .seg:focus{outline:0}.seg:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.raised,.seg.on{color:var(--fg);background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow-raise)}
+.raised,.seg.on{color:var(--fg);background:var(--card);box-shadow:var(--shadow-raise)}
 .seg svg{flex:none;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 button.segx{display:grid;place-items:center;flex:none;width:var(--ctl-xs);height:var(--ctl-xs);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;transition:opacity .12s}
 .seg:hover .segx,.seg.on .segx,.seg:focus-visible .segx{opacity:1}button.segx:hover{color:var(--fg);background:var(--btn-hover)}
@@ -817,7 +819,7 @@ button.mtrig:hover,button.mtrig.on{background:var(--btn-hover);color:var(--fg)}
 /* the project tab's list, and a section's card: one rounded card, rows highlighted as rounded
    pills inside it (like the conversation list) */
 /* grouped lists, like iOS settings: one rounded card, rows highlighted as rounded pills inside it (project tab, git sections) */
-#project .plist,.pcard,.gsec{border:1px solid var(--line);border-radius:var(--r-l);background:var(--card)}
+#project .plist,.pcard,.gsec{border-radius:var(--r-l);background:var(--tint)}
 .gsec{margin:0 8px;padding:4px;display:flex;flex-direction:column;gap:1px;min-width:0}
 #project .plist{padding:4px;display:flex;flex-direction:column;gap:1px}
 .pcard{padding:10px 12px;margin-bottom:10px}
@@ -907,7 +909,7 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
    staged, changes) one soft block, history another. Inside a block the rows have no cards of their own. */
 .gwork{margin:2px 8px 4px;padding:8px 6px 6px;border-radius:var(--r-l);background:color-mix(in oklab,var(--well) 55%,transparent)}
 .gwork .commitbox{margin:0 2px 2px}
-.gwork .commitbox textarea{background:var(--card);border-color:var(--well-line)}
+.gwork .commitbox textarea:not(:focus){background:var(--tint)}
 .gwork .ghead{padding:0 6px;margin-top:10px}
 #side .gwork .gsec{background:none;border:0;margin:0;padding:0}
 .gwork .gempty{padding:2px 6px}
@@ -919,7 +921,7 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 .gsplit button.gcaret{padding:0 3px}
 .gproff{display:grid;place-items:center;flex:none;color:var(--muted);opacity:.6}.gproff svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round}
 /* a release tag in history: a small mark, its name on hover, so the subject gets the room */
-.ref.tag{border:0;padding:0 2px;color:var(--muted)}.ref.tag svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linejoin:round;stroke-linecap:round;vertical-align:-1px}
+.ref.tag{background:none;padding:0 2px;color:var(--muted)}.ref.tag svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linejoin:round;stroke-linecap:round;vertical-align:-1px}
 .grow-row .ref.tag{max-width:none;flex:none;margin:0 0 0 6px}
 
 /* Over the file tree, outside its scroller: what it is of, and the fold button at its end (shown over

@@ -1,7 +1,8 @@
 // The page looks right on the owner's screens (1x and 1.25x): every scene of scenes.mjs is opened in
 // WebKitGTK on a screen of that scale and measured (src/audit.ts): lines between screen pixels,
 // fractional line widths, blurry layers, text in scaled layers, icons of a fractional size,
-// fractional font sizes, text cut off. What's still off is counted below: a count may only shrink.
+// fractional font sizes, text cut off. Nothing may be off: a line that can't be put on the grid is
+// drawn as a fill instead (a tint, a shadow), never as a hairline between two pixels.
 // The project shown is a frozen sample (test/fixtures/look), so the counts don't move with
 // cockpit's own files.
 // Run with: node .cockpit/checks/look.mjs [--shots dir]
@@ -14,7 +15,7 @@ import { join, resolve } from "node:path";
 
 // rule: { scale: most findings allowed }. Lower a number when you fix some; never raise it.
 const KNOWN = {
-  "line-off-grid": { 1: 0, 1.25: 136 },
+  "line-off-grid": { 1: 0, 1.25: 0 },
   "line-width": { 1: 0, 1.25: 0 },
   "layer-off-grid": { 1: 0, 1.25: 0 },
   "text-in-scaled-layer": { 1: 0, 1.25: 0 },

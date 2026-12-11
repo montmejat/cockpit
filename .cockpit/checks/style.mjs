@@ -16,7 +16,7 @@ const bad = [];
 // The spacing scale: padding, margin and gap use these (or 0, auto, %, a var()). Values off it
 // that are still there are counted: OFF_SCALE may only go down. Lower it when you fix some.
 const SPACING = new Set(["1px", "2px", "4px", "6px", "8px", "10px", "12px", "16px", "20px", "24px", "32px", "40px", "48px"]);
-const OFF_SCALE = 113;
+const OFF_SCALE = 112;
 const offScale = [];
 for (const f of files) {
   let src = readFileSync(f, "utf8");

@@ -307,7 +307,7 @@
   </div>
   {#if tip}<div id="tip" style="left:{tip.x}px;top:{tip.y}px">{@html tip.html}</div>{/if}
   {#if d || many}
-    <div id="crumbs">
+    <div id="crumbs" class="raised">
       <button class="dtoggle" class:on={listOpen} class:chg={changed.n > 0} class:live={changed.live}
         title={changed.n ? `All diagrams: ${changed.n} touched by uncommitted changes${changed.live ? ", the agent is editing now" : ""}` : "All diagrams  (F1: hints)"} aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}><Icon name="list" />{#if changed.n}<span class="dchg" class:live={changed.live}>{changed.n}</span>{/if}</button>
       {#each chain as x, i (x.id)}

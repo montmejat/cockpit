@@ -204,11 +204,11 @@
   .spbold{font-weight:600;color:var(--muted)}
   .spnote{color:var(--muted);font-size:var(--fs-s)}
   .spgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
-  .spswatch{display:flex;align-items:center;gap:8px;font-size:var(--fs-s)}
-  .spchip{width:24px;height:24px;border-radius:var(--r-s);box-shadow:inset 0 0 0 1px var(--line)}
+  .spswatch{display:flex;align-items:center;gap:8px;padding:4px;border-radius:var(--r-m);background:var(--tint);font-size:var(--fs-s)}
+  .spchip{width:24px;height:24px;border-radius:var(--r-s)}
   .spline{display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:16px}
   .spbottom{align-items:flex-end;gap:8px}
-  .spbox{display:grid;place-items:center;width:120px;height:56px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:var(--fs-s)}
+  .spbox{display:grid;place-items:center;width:120px;height:56px;background:var(--tint);font-size:var(--fs-s)}
   .spcard{border-radius:var(--r-l)}
   .spctl{background:var(--btn);border-radius:var(--r-s)}
   .spspace{height:16px;background:var(--accent)}

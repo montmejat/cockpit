@@ -7,13 +7,13 @@
   // Each command is a block (the shell's OSC 133 marks): hovering one offers to send it, with its
   // output, to the chat; a failed one gets a pill with the same; Ctrl+L sends the selection, or
   // else the last command, and goes to the chat.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Terminal as XTerm, type IMarker } from "@xterm/xterm";
   import { FitAddon } from "@xterm/addon-fit";
   import { api, wsUrl } from "../lib/code";
   import { attachToChat, initialTerminals, S, store, type ChatAttached } from "../lib/state.svelte";
   import type { TermMeta } from "../lib/types";
-  import { px } from "../lib/crisp";
+  import { onGridChange, onLine } from "../lib/crisp";
   import IconButton from "./ui/IconButton.svelte";
   import Tab from "./ui/Tab.svelte";
 
@@ -27,6 +27,16 @@
   // when needed and closes after, so it can be generous).
   const defH = Math.max(260, Math.round(innerHeight * 0.45));
   let h = $state(Math.max(120, +store.get("cockpit-term-h", String(defH)) || defH));
+  // The line on its top edge lands on a screen pixel (crisp.ts): that edge, its bottom less its
+  // height, is put on the grid, as Grip does for the panels' widths.
+  let termEl: HTMLElement;
+  const fitH = (v: number) => { const b = termEl?.getBoundingClientRect().bottom || document.documentElement.clientHeight; return b - onLine(b - v); };
+  $effect(() => {
+    void open;
+    const snap = () => untrack(() => { h = fitH(h); });
+    snap();
+    return onGridChange(snap);
+  });
   let metas: TermMeta[] = $state([]);
   let active: string | null = $state(null);
   const views = new Map<string, View>();
@@ -149,7 +159,6 @@
   }
 
   // The block under the mouse, outlined, with its buttons.
-  let termEl: HTMLElement;
   let hov: { b: Block; top: number; height: number; left: number; width: number; bad: boolean } | null = $state(null);
   let mouse: { x: number; y: number } | null = null;
   function rehover() {
@@ -264,7 +273,7 @@
   function split(e: PointerEvent) {
     e.preventDefault();
     const y0 = e.clientY, h0 = h, max = () => (tbody.closest("#center") as HTMLElement).clientHeight - 120;
-    const move = (ev: PointerEvent) => (h = Math.max(100, Math.min(max(), px(h0 + y0 - ev.clientY))));
+    const move = (ev: PointerEvent) => (h = Math.max(100, Math.min(max(), fitH(h0 + y0 - ev.clientY))));
     const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); store.set("cockpit-term-h", String(h)); };
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   }

@@ -1,5 +1,5 @@
 // Shared UI pieces stay shared. Tabs are made with web/src/components/ui/Tab.svelte, and the
-// "raised" look (the picked tab or row: a card with a 1px ring and a small shadow) is written once in
+// "raised" look (the picked tab or row: a card with a small shadow, no ring: lib/crisp.ts) is written once in
 // web/src/app.css, in the `.raised,.seg.on` rule. Copies drift: the terminal's own tabs once had their
 // ring clipped by their scroller and a focus outline on click, which the shared piece already handled.
 // Switching project in a workspace is <ProjectPick>: the git panel and the guardrails page each had their own.

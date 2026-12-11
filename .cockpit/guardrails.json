@@ -18,7 +18,7 @@
   "rules": [
     {
       "id": "crisp-on-screen", "layer": "verification", "checks": ["look"], "since": "2026-12-06",
-      "rule": "Every scene of .cockpit/checks/scenes.mjs is measured in WebKitGTK on screens at 1x and 1.25x, the owner's two (npm run -s audit; the check runs it on a frozen sample, test/fixtures/look): no line between screen pixels at 1x, no fractional line width, no blurry layer, no text in a scaled or filtered layer, whole font sizes, no text cut off. What is still off at 1.25 is counted in .cockpit/checks/look.mjs and may only go down. A new pane, panel or popover gets a scene",
+      "rule": "Every scene of .cockpit/checks/scenes.mjs is measured in WebKitGTK on screens at 1x and 1.25x, the owner's two (npm run -s audit; the check runs it on a frozen sample, test/fixtures/look): no line between screen pixels at 1x, no fractional line width, no blurry layer, no text in a scaled or filtered layer, whole font sizes, no text cut off. Nothing may be off at either scale: a line that can't sit on the grid (one inside flowing content: rows, chips, outlines of boxes whose place depends on text) is drawn as a fill instead, a tint or a shadow; in CI the check runs in a headless GNOME Shell (.github/workflows/ci.yml). A new pane, panel or popover gets a scene",
       "why": "lines, icons and text came out soft on the owner's screens and nothing measured it: shot:webkit drew 1.25 at 2x, so the scale used most was never looked at, and a look was judged by eye in one state at a time"
     },
     {
