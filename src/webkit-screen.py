@@ -21,14 +21,18 @@ def gset(schema, key, value):
 
 # This session's own settings (its XDG_CONFIG_HOME): fractional scales, no extensions or animations,
 # and the owner's font rendering, so text looks the way it does on their screen.
-gset("org.gnome.mutter", "experimental-features", "['scale-monitor-framebuffer']")
+# (Mutter 51 dropped the experimental-features key: fractional scaling there needs no switch.)
+if "experimental-features" in subprocess.run(["gsettings", "list-keys", "org.gnome.mutter"], capture_output=True, text=True).stdout.split():
+    gset("org.gnome.mutter", "experimental-features", "['scale-monitor-framebuffer']")
 gset("org.gnome.shell", "disable-user-extensions", "true")
 gset("org.gnome.desktop.interface", "enable-animations", "false")
 gset("org.gnome.desktop.interface", "color-scheme", "'prefer-dark'" if cfg.get("dark") else "'default'")
 for key, value in (cfg.get("fonts") or {}).items():
     gset("org.gnome.desktop.interface", key, value)
 
-shell = subprocess.Popen(["gnome-shell", "--headless", "--wayland", "--no-x11", "--mode=user",
+# --unsafe-mode: GNOME 51 no longer lets a program take screenshots by the bus name it holds (below);
+# this shell is a throwaway of our own, so its privileged calls are open.
+shell = subprocess.Popen(["gnome-shell", "--headless", "--wayland", "--no-x11", "--mode=user", "--unsafe-mode",
                           "--wayland-display", "shot", "--virtual-monitor", f"{PW}x{PH}"], stdout=log, stderr=log)
 def fail(msg):
     print("webkit-screen: " + msg, file=sys.stderr)

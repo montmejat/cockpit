@@ -23,6 +23,14 @@ jobs:
           dnf install -y --setopt=install_weak_deps=False
           git tar xz zstd gcc gcc-c++ make python3 nodejs npm cargo rust
           gtk4-devel libadwaita-devel webkitgtk6.0-devel firefox
+          dbus-daemon gnome-shell python3-gobject python3-dbusmock
+          adwaita-sans-fonts jetbrains-mono-fonts
+      # The look check (src/screen.ts) runs a headless GNOME Shell. It needs a system bus with a
+      # logind on it, which a container has neither of: a bus of its own and dbusmock's logind.
+      - name: A system bus with a logind, for the headless GNOME Shell
+        run: |
+          mkdir -p /run/dbus && dbus-daemon --system --fork
+          nohup python3 -m dbusmock --system --template logind >/tmp/logind.log 2>&1 &
       - uses: actions/checkout@v7
       - name: Git, for the tests that make repositories
         run: |
@@ -40,6 +48,10 @@ jobs:
           restore-keys: deps-
       - run: npm ci --no-audit --no-fund
       - run: npm run guardrails
+        env:
+          # bubblewrap can't make namespaces in the container; the page WebKit loads is cockpit's own,
+          # from a server of its own (src/screen.ts)
+          WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS: "1"
 
   release:
     needs: checks
