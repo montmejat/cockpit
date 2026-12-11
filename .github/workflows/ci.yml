@@ -25,6 +25,11 @@ jobs:
           gtk4-devel libadwaita-devel webkitgtk6.0-devel firefox
           dbus-daemon gnome-shell python3-gobject python3-dbusmock
           adwaita-sans-fonts jetbrains-mono-fonts
+      # The packages above bring libzstd 1.6 but leave the zstd tool at 1.5.7, which then refuses to
+      # run (it wants its own library version), and actions/cache, which packs with it, can't save
+      # or restore. Upgrade the tool to match.
+      - name: zstd matching its library, for the cache
+        run: dnf upgrade -y zstd
       # The look check (src/screen.ts) runs a headless GNOME Shell. It needs a system bus with a
       # logind on it, which a container has neither of: a bus of its own and dbusmock's logind.
       - name: A system bus with a logind, for the headless GNOME Shell
