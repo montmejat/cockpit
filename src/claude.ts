@@ -1,5 +1,6 @@
 // One structured answer from Claude through the local `claude -p` CLI, so it runs on the user's
-// existing Claude Code login. No tools, no settings, no saved session: just the answer.
+// existing Claude Code login. No settings, no saved session, and no tools unless asked for (then in
+// `cwd`, the folder they may read): just the answer.
 
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -14,16 +15,19 @@ export interface CallOptions {
   prompt: string;
   schema: object;
   model?: string; // default: haiku
+  tools?: string[]; // Claude Code's own, by name; none by default
+  cwd?: string; // where the tools work; by default the temp dir, so no project files get picked up
+  timeout?: number; // ms, default two minutes
+  signal?: AbortSignal;
 }
 
 export function callClaudeAsync<T>(opts: CallOptions): Promise<CallResult<T>> {
   const args = [
-    "-p", "--model", opts.model ?? "haiku", "--tools", "", "--setting-sources", "", "--strict-mcp-config",
+    "-p", "--model", opts.model ?? "haiku", "--tools", (opts.tools ?? []).join(","), "--setting-sources", "", "--strict-mcp-config",
     "--no-session-persistence", "--system-prompt", opts.system, "--output-format", "json", "--json-schema", JSON.stringify(opts.schema),
   ];
   return new Promise((ok, fail) => {
-    // From the temp dir, so no project files get picked up.
-    const proc = spawn("claude", args, { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"], timeout: 120_000 });
+    const proc = spawn("claude", args, { cwd: opts.cwd ?? tmpdir(), stdio: ["pipe", "pipe", "pipe"], timeout: opts.timeout ?? 120_000, signal: opts.signal });
     let out = "", err = "";
     proc.stdout.on("data", (c) => (out += c));
     proc.stderr.on("data", (c) => (err += c));

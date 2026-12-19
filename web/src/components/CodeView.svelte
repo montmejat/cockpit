@@ -14,6 +14,7 @@
   import { askAboutThread, copyRev, cur, openFile, S, store } from "../lib/state.svelte";
   import { projectNamed, split } from "../lib/projects.svelte";
   import { lspKey, lspStatus, serverOf } from "../lib/lsp.svelte";
+  import { askFinding, dismissFinding, findingsOf, fixFinding } from "../lib/findings.svelte";
   import type { Hunk } from "../lib/types";
 
   // `deleted`: a file the review deletes, as it was at the review's base (shown read-only, as removed).
@@ -111,6 +112,7 @@
   const files_ = $derived(commit ? parsePatch(commit.patch) : []);
   // In review mode, the merge request's discussions on this file, shown under their lines.
   const threads = $derived(path && L.review?.threads ? L.review.threads.filter((th) => th.path === at.path) : []);
+  const findings = $derived(path ? findingsOf(at.p).filter((f) => f.path === at.path) : []);
   const threadsOpen = $derived(threads.filter((th) => th.resolved !== true).length);
 </script>
 
@@ -150,7 +152,8 @@
     {:else if file.path === path && (file.error || file.text == null)}<div class="dbody"><p class="dnote">{file.error ?? file.note}</p></div>
     {/if}
     <div class="ewrap" hidden={!file || (file.path === path && file.text == null)}>
-      <FileEditor bind:this={editor} {path} data={file} {want} {boxLines} {showAll} {threads}
+      <FileEditor bind:this={editor} {path} data={file} {want} {boxLines} {showAll} {threads} {findings}
+        onfinding={{ fix: (f) => fixFinding(at.p, f), ask: (f) => askFinding(at.p, f), dismiss: (f) => dismissFinding(at.p, f.id) }}
         onask={(th) => askAboutThread(th, L.review, at.p.prefix ? at.p.name : undefined)}
         onview={(v) => (view = v)} oncursor={(n) => (caretLine = n)} onhover={(n) => (hoverLine = n)} onchanges={(n, at) => { changes = n; changeAt = at; }} />
     </div>

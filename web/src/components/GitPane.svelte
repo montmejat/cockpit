@@ -18,6 +18,7 @@
   import { askAboutThread, cur, openCommit, openDiff, openFile, openMrs, store } from "../lib/state.svelte";
   import Tab from "./ui/Tab.svelte";
   import MrList from "./MrList.svelte";
+  import FindingList from "./FindingList.svelte";
   import { here, type Project } from "../lib/projects.svelte";
   import type { BranchMr, Commit, MergeRequest, Thread } from "../lib/types";
 
@@ -363,14 +364,15 @@
   {#if R}
     <div class="gviews segs" role="tablist">
       <Tab fill on={shown === "changes"} onselect={() => pick("changes")} title="What isn't committed, and the commit box">Changes{#if L.status.length}<span class="gcount">{L.status.length}</span>{/if}</Tab>
-      <Tab fill on={shown === "review"} onselect={() => pick("review")} title="The review's files and discussions">◆ Review<span class="gcount">{R.files.length}</span></Tab>
+      <Tab fill on={shown === "review"} onselect={() => pick("review")} title="What the agent finds, the review's files and discussions">◆ Review<span class="gcount">{R.files.length}</span></Tab>
     </div>
   {/if}
 
   {#if shown === "review" && R}
     <!-- the review's files and discussions, one block like the work's (tinted with the review's colour) -->
     <div class="grev">
-    <!-- the Review tab already names and counts these: no header of their own -->
+    <FindingList {p} {head} />
+    {@render head("files", R.files.length)}
     <div class="gsec">
       {#each R.files as f (f.path)}
         {@const nt = threadsOn(f.path)}

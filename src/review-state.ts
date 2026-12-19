@@ -1,8 +1,9 @@
 // Review mode's part of the live state: what the reviewed branch changes against its target
 // (files, items, the modules it reaches), the diagrams' boxes it adds and removes, and the
-// discussions on its merge request.
+// discussions on its merge request, and what the agent found in it (findings.ts).
 
 import { ARCH_DIR, loadArch } from "./arch.ts";
+import type { createFindings } from "./findings.ts";
 import type { Git, Status } from "./git.ts";
 import type { createPrivate } from "./private.ts";
 import type { createReview } from "./review.ts";
@@ -30,7 +31,7 @@ export function createReviewState(root: string, git: Git, review: ReturnType<typ
 
   // What the review changes: files and items (committed on the branch or not), and the diagrams'
   // own boxes added and removed.
-  async function state(sk: Skeleton, status: Status[], diagrams: { id: string; question: string; nodes: { id: string; label: string }[] }[]) {
+  async function state(sk: Skeleton, status: Status[], diagrams: { id: string; question: string; nodes: { id: string; label: string }[] }[], found: ReturnType<typeof createFindings>) {
     const r = review.current();
     if (!r) return null;
     // The merge request's discussions; `older`: written against another commit than the one
@@ -38,7 +39,7 @@ export function createReviewState(root: string, git: Git, review: ReturnType<typ
     const head = await git.read("rev-parse", "HEAD"), t = review.threads();
     const threads = t.list?.map((x) => ({ ...x, older: !!x.head && !!head && x.head !== head })) ?? null, threadsError = t.error;
     const base = await baseOf();
-    if (!base) return { ...r, base: null, error: `${r.target} and this branch share no history`, files: [], changedFiles: [], changedItems: [], impacted: [], commits: 0, diagrams: {}, removedDiagrams: [], threads, threadsError };
+    if (!base) return { ...r, base: null, error: `${r.target} and this branch share no history`, files: [], changedFiles: [], changedItems: [], impacted: [], commits: 0, diagrams: {}, removedDiagrams: [], threads, threadsError, findings: found.state() };
     const [lines, nameStatus, short, commits] = await Promise.all([
       git.changedLines(status, base), git.read("diff", "--name-status", "--no-renames", base),
       git.read("rev-parse", "--short", base), git.read("rev-list", "--count", `${base}..HEAD`),
@@ -63,7 +64,7 @@ export function createReviewState(root: string, git: Git, review: ReturnType<typ
       commits: Number(commits) || 0,
       files, changedFiles: [...changedFiles], changedItems: itemsIn(sk, lines), impacted,
       diagrams: diff, removedDiagrams: [...(before ?? [])].filter(([id]) => !diagrams.some((d) => d.id === id)).map(([id, b]) => ({ id, question: b.question })),
-      threads, threadsError,
+      threads, threadsError, findings: found.state(),
     };
   }
   return { base: baseOf, state };

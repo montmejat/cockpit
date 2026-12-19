@@ -653,6 +653,11 @@ button.gpbtn:hover{background:color-mix(in oklab,var(--accent) 10%,transparent)}
 .thrrow .tag{font-size:var(--fs-xs);border:1px solid var(--line);border-radius:var(--r-m);padding:0 4px;margin-left:4px;color:var(--muted)}
 .thrrow.resolved{opacity:.6}
 .gact.thrask{width:auto;padding:0 6px;font-size:var(--fs-s);color:var(--accent)}
+/* what the agent found in the review (FindingList) */
+.fndrow .gitfile.fnd{display:grid;grid-template-columns:7px minmax(0,1fr);gap:0 8px;align-items:baseline;white-space:normal;padding-top:3px;padding-bottom:4px}
+.fndrow .fnd .gdir{grid-column:2}.fndrow .fnd:focus-visible{outline-offset:-2px;border-radius:var(--r-m)}
+.fndrow code{font-size:var(--fs-s)}
+.fndrow.gone{opacity:.6}
 /* commit */
 .commitbox{display:flex;flex-direction:column;gap:6px;margin:4px 8px 6px}
 .commitbox textarea{font:inherit;font-size:var(--fs-m);resize:vertical;min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card);color:var(--fg)}

@@ -26,6 +26,7 @@ import { createTracker } from "./mrs.ts";
 import { createPrivate } from "./private.ts";
 import { createWorkspace, isWorkspace, listWorkspaces, loadWorkspace } from "./workspace.ts";
 import { createGit } from "./git.ts";
+import { createFindings } from "./findings.ts";
 import { createAuth } from "./auth.ts";
 import { listPatch, type ListPatch } from "./listpatch.ts";
 import { asset, events, gatedServer, json, post, q, WEB, type Handler } from "./http.ts";
@@ -65,6 +66,7 @@ const priv = createPrivate(root, () => changed());
 const git = createGit(root);
 const reviewing = createReviewState(root, git, review, priv);
 const reviewBase = reviewing.base;
+const findings = createFindings(root, name, git, review, reviewBase, () => changed()); // what the agent finds in the review
 // The review in progress and its merge request's discussions, fetched fresh, for the agent.
 async function reviewForAgent() {
   const r = review.current();
@@ -181,7 +183,7 @@ async function state() {
   const sk = index.current();
   const loaded = loadArch(root), arch = loaded.arch;
   const [status, files, head] = await Promise.all([git.status(), listFiles(), git.head()]);
-  const [lines, review] = await Promise.all([git.changedLines(status), reviewing.state(sk, status, arch?.diagrams ?? [])]);
+  const [lines, review] = await Promise.all([git.changedLines(status), reviewing.state(sk, status, arch?.diagrams ?? [], findings)]);
   const changedItems = itemsIn(sk, lines);
   // When each changed file was last written: the page reloads an open file when this moves.
   const fileRevs: Record<string, number> = {};
@@ -368,14 +370,18 @@ const routes: Record<string, Handler> = {
   "GET /api/mrs": async (_req, res, url) => json(res, await tracker.get(q(url, "fresh") === "1")),
   "GET /api/git/mr": async (_req, res, url) => { const h = await git.head(); json(res, h.branch ? await review.branchMr(h.branch + "@" + h.head, q(url, "fresh") === "1") : { mr: null }); },
   "GET /api/review/branches": async (_req, res) => json(res, await review.branches()),
-  "POST /api/review/start": post(async (body) => { const r = await review.start(body ?? {}); await recompute(); return r; }),
+  "POST /api/review/start": post(async (body) => { findings.stop(); const r = await review.start(body ?? {}); await recompute(); return r; }),
   // .cockpit/ kept private and synced (private.ts)
   "POST /api/private/enable": post(async () => { await priv.enable(); await recompute(); }),
   "POST /api/private/disable": post(async () => { priv.disable(); await recompute(); }),
   "POST /api/private/sync": post(async () => { await priv.sync(); await recompute(); }),
   "POST /api/cockpit/update": post(() => installUpdate(() => changed())),
-  "POST /api/review/stop": post(async ({ back }) => { await review.stop(!!back); await recompute(); }),
+  "POST /api/review/stop": post(async ({ back }) => { findings.stop(); await review.stop(!!back); await recompute(); }),
   "POST /api/review/threads": post(async () => { await review.refreshThreads(); await recompute(); return review.threads().error ? { error: review.threads().error } : {}; }),
+
+  // what the agent finds in it (findings.ts): run, stop, dismiss one (`back`: undo the last)
+  "POST /api/review/findings": post(async ({ stop }) => { if (stop) findings.stop(); else findings.start(); await recompute(); }),
+  "POST /api/review/findings/dismiss": post(async ({ id, back }) => { findings.dismiss(typeof id === "string" ? id : null, !!back); await recompute(); }),
 
   // the agent chat
   "GET /api/chat/events": (req, res) => events(req, res, { type: "init", ...chat.snapshot() }, chat.subscribe),
@@ -428,7 +434,7 @@ const server = gatedServer(auth, async (req, res, url) => {
   if (!["/api/term/ws", "/api/lsp"].includes(url.pathname)) { sock.destroy(); return; }
   wss.handleUpgrade(req, sock, head, (ws) => url.pathname === "/api/lsp" ? lsp.attach(ws, url.searchParams.get("lang") ?? "") : terms.attach(ws, url.searchParams.get("id") ?? ""));
 });
-for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { terms.closeAll(); chat.close(); lsp.killAll(); process.exit(0); });
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { terms.closeAll(); chat.close(); findings.stop(); lsp.killAll(); process.exit(0); });
 server.listen(port, host, () =>
   console.log(`serving ${name} on ${auth.link(host === "0.0.0.0" || host === "::" ? hostname() : host)}`),
 );

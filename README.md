@@ -144,6 +144,12 @@ have them.
   not) show under their lines in the editor and in the git tab's "discussions" list, refreshed
   every two minutes; "ask" on one puts it in the chat, and the agent reads them all with its
   `review_threads` tool. The review in progress is kept in `review.json` in the project's state dir.
+  **Findings** (run, in the same tab) has the agent look for what the change breaks: one pass reads
+  the diff and the code around it, a second tries to prove each finding wrong, and only those that
+  stand are shown, a sentence each under their line (click for the failing case). In the list: `j` /
+  `k` show the next or previous one in the code, Enter goes into it, `x` dismisses, `u` undoes,
+  `F` has the agent fix it, `a` asks about it; in the editor `]f` / `[f` and Space `x`. Nothing is
+  posted to the merge request. Kept in `findings.json` in the state dir (src/findings.ts).
 - **Terminals** (Ctrl+`): real shells in the project. The agent can read them. Ctrl+K asks for a
   command in words and puts it on the prompt, never runs it.
 - **Chat**: an agent cockpit runs itself (below).

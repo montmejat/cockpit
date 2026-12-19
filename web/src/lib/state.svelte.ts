@@ -264,6 +264,15 @@ export const openFile = (path: string, line?: number, end?: number) => openTab({
 export const openCommit = (sha: string, project?: string) => openTab({ kind: "commit", sha, ...(project ? { project } : {}) });
 export const openGuardrails = () => openTab({ kind: "guardrails" });
 export const openMrs = (project?: string) => openTab({ kind: "mrs", ...(project ? { project } : {}) });
+// The keyboard into the open file's editor. The file may still be loading, or no editor be there
+// yet: it takes the focus when it shows that file (FileEditor.svelte).
+export const editorFocus = { path: null as string | null };
+export function focusEditor() {
+  const t = cur();
+  if (t.kind !== "file") return;
+  editorFocus.path = t.path;
+  (window as any).__cockpitEditor?.focus();
+}
 // A changed file's diff: staged (index against HEAD) or not (working tree against the index).
 export const openDiff = (path: string, staged: boolean) => openTab({ kind: "diff", path, staged });
 // Counts what agents' copies change, so an open diff of one is read again.

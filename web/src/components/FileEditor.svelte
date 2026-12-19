@@ -15,20 +15,21 @@
   import { vim, Vim } from "@replit/codemirror-vim";
   import { findReferences, formatDocument, jumpToDefinition, renameSymbol } from "@codemirror/lsp-client";
   import { lspFor, onLsp, pathOfUri, setDisplayFile } from "../lib/lsp.svelte";
-  import { changeBars, changeStarts, languageFor, lineMarks, look, reviewThreads, setHunks, setThreads, toggleRemoved } from "../lib/editor";
+  import { changeBars, changeStarts, languageFor, lineMarks, look, reviewThreads, setFindings, setHunks, setThreads, toggleRemoved, type FindingActions } from "../lib/editor";
   import { api } from "../lib/code";
   import { smoothWheel } from "../lib/smoothwheel";
-  import { closeTab, dirtyFiles, looking, openFile, S, ui } from "../lib/state.svelte";
-  import type { Hunk, Thread } from "../lib/types";
+  import { closeTab, dirtyFiles, editorFocus, focusEditor, looking, openFile, S, ui } from "../lib/state.svelte";
+  import type { Finding, Hunk, Thread } from "../lib/types";
+  import { dismissPicked, stepFinding } from "../lib/findings.svelte";
   import { projects, split } from "../lib/projects.svelte";
   // A file's language server: its project's, for its path there ("@name/…" is another project's).
   const lspOf = (p: string) => { const at = split(p); return lspFor(at.p.L.root, at.path, at.p.base); };
 
   type FileData = { path: string; text: string | null; hash?: string; hunks: Hunk[] };
-  let { path, data, want, boxLines, showAll, threads = [], onask = () => {}, onview, oncursor, onhover, onchanges }: {
+  let { path, data, want, boxLines, showAll, threads = [], onask = () => {}, findings = [], onfinding, onview, oncursor, onhover, onchanges }: {
     path: string; data: FileData | null; want: { line?: number; end?: number; at?: number };
     boxLines: [number, number][]; showAll: boolean;
-    threads?: Thread[]; onask?: (th: Thread) => void;
+    threads?: Thread[]; onask?: (th: Thread) => void; findings?: Finding[]; onfinding: FindingActions;
     onview: (v: [number, number]) => void; oncursor: (line: number) => void; onhover: (line: number) => void; onchanges: (n: number, at: number) => void;
   } = $props();
 
@@ -114,6 +115,8 @@
     shown = p;
     view.setState(b.state);
     reportSel(b.state);
+    if (editorFocus.path === p) view.focus();
+    editorFocus.path = null;
     connectLsp();
     conflict = b.disk ?? null;
     error = "";
@@ -195,7 +198,9 @@
   const closeShown = () => { const i = ui.tabs.findIndex((t) => t.kind === "file" && t.path === shown); if (i > 0) closeTab(i); };
   // What's selected (one line, short), for the project search to start from.
   const selected = () => { const r = view?.state.selection.main; return view && r && !r.empty && r.to - r.from < 200 ? view.state.sliceDoc(r.from, r.to).split("\n")[0] : ""; };
-  const api_ = { save, closeShown, jump: (d: 1 | -1) => jump(d), selected, focus: () => view?.focus() };
+  const api_ = { save, closeShown, jump: (d: 1 | -1) => jump(d), selected, focus };
+  // The focus taken now, and again when the file waited for shows (loading hides the editor, which drops it).
+  function focus() { view?.focus(); if (editorFocus.path === shown) editorFocus.path = null; }
   if (!(window as any).__cockpitVim) {
     (window as any).__cockpitVim = true;
     const me = () => (window as any).__cockpitEditor as typeof api_;
@@ -208,6 +213,15 @@
     Vim.defineAction("prevChange", () => { me()?.jump(-1); });
     Vim.mapCommand("]c", "action", "nextChange", {}, { context: "normal" });
     Vim.mapCommand("[c", "action", "prevChange", {}, { context: "normal" });
+    // Space starts cockpit's own keys: vim's (move right) would act at once, before the second key.
+    Vim.unmap("<Space>", undefined as unknown as string);
+    // ]f and [f: next and previous finding of the review, in whichever file; <Space>x dismisses it.
+    Vim.defineAction("nextFinding", () => { stepFinding(1); focusEditor(); });
+    Vim.defineAction("prevFinding", () => { stepFinding(-1); focusEditor(); });
+    Vim.defineAction("dismissFinding", () => { dismissPicked(); focusEditor(); });
+    Vim.mapCommand("]f", "action", "nextFinding", {}, { context: "normal" });
+    Vim.mapCommand("[f", "action", "prevFinding", {}, { context: "normal" });
+    Vim.mapCommand("<Space>x", "action", "dismissFinding", {}, { context: "normal" });
     // The language server, from vim: gd definition, gr references, <Space>rn rename, <Space>f format.
     Vim.defineAction("lspDefinition", (cm: any) => { jumpToDefinition(cm.cm6); });
     Vim.defineAction("lspReferences", (cm: any) => { findReferences(cm.cm6); });
@@ -288,6 +302,11 @@
     const th = threads, p = path, d = data;
     if (!view || !d || d.path !== p || shown !== p) return;
     view.dispatch({ effects: setThreads.of({ threads: th, ask: onask }) });
+  });
+  $effect(() => {
+    const list = findings, p = path, d = data;
+    if (!view || !d || d.path !== p || shown !== p) return;
+    view.dispatch({ effects: setFindings.of({ list, on: onfinding }) });
   });
   $effect(() => { const all = showAll; view?.dispatch({ effects: toggleRemoved.of({ all }) }); });
 

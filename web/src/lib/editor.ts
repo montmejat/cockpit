@@ -23,7 +23,7 @@ import { swift } from "@codemirror/legacy-modes/mode/swift";
 import { dockerFile } from "@codemirror/legacy-modes/mode/dockerfile";
 import { xml } from "@codemirror/legacy-modes/mode/xml";
 import { shader, objectiveC, objectiveCpp } from "@codemirror/legacy-modes/mode/clike";
-import type { Hunk, Thread } from "./types";
+import type { Finding, Hunk, Thread } from "./types";
 import { XML_EXTS, copyTargetAt, md } from "./code";
 
 // ---- Zig: CodeMirror has none ------------------------------------------------------
@@ -161,8 +161,11 @@ export const look: Extension = [
     ".cm-chg.click:hover": { width: "6px" },
     ".cm-removed": { backgroundColor: "var(--del-bg)", whiteSpace: "pre", padding: "0 6px 0 2px", color: "var(--fg)" },
     // a merge request's discussion, under its line
-    ".cm-thread": { margin: "3px 8px 5px 4px", border: "1px solid var(--line)", borderLeft: "3px solid var(--warn)", borderRadius: "5px", backgroundColor: "var(--bg)", fontFamily: "var(--ui)", fontSize: "var(--fs-s)", lineHeight: "1.45", maxWidth: "860px" },
+    ".cm-under": { padding: "3px 8px 5px 4px" },
+    ".cm-finding code": { fontSize: "inherit" },
+    ".cm-thread": { border: "1px solid var(--line)", borderLeft: "3px solid var(--warn)", borderRadius: "5px", backgroundColor: "var(--bg)", fontFamily: "var(--ui)", fontSize: "var(--fs-s)", lineHeight: "1.45", maxWidth: "860px" },
     ".cm-thread.resolved": { borderLeftColor: "var(--line)", opacity: ".75" },
+    ".cm-finding.breaks": { borderLeftColor: "var(--bad)" },
     ".cm-threadbar": { display: "flex", alignItems: "center", gap: "8px", padding: "2px 8px", color: "var(--muted)", cursor: "pointer", userSelect: "none" },
     ".cm-threadbar b": { color: "var(--fg)", fontWeight: "600" },
     ".cm-threadbar .tag": { border: "1px solid var(--line)", borderRadius: "4px", padding: "0 4px" },
@@ -332,12 +335,37 @@ export const setThreads = StateEffect.define<{ threads: Thread[]; ask: (th: Thre
 const noteMarkdown = (body: string) => body.trim().replace(/^(\s*)```suggestion\S*\s*$/gm, "$1**Suggested change:**\n$1```");
 const when = (at: string) => { const d = new Date(at); return isNaN(+d) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }); };
 
+// A box under a line. The space around it is padding of a wrapper: CodeMirror doesn't count margins,
+// and the line numbers below would drift from their lines.
+function underLine(box: HTMLElement) {
+  const w = document.createElement("div");
+  w.className = "cm-under"; w.append(box);
+  return w;
+}
+
+// Folding one is a change of the editor's state, so that it measures the lines again: a height
+// changed behind its back leaves the line numbers where they were.
+const foldBox = StateEffect.define<string>();
+abstract class UnderLine extends WidgetType {
+  constructor(readonly id: string, readonly open: boolean) { super(); }
+  abstract with(open: boolean): UnderLine;
+}
+const under = (w: UnderLine) => Decoration.widget({ widget: w, block: true, side: 1 });
+const boxesIn = (set: DecorationSet) => { const out: { at: number; w: UnderLine }[] = []; for (const c = set.iter(); c.value; c.next()) out.push({ at: c.from, w: c.value.spec.widget }); return out; };
+const foldIn = (set: DecorationSet, id: string) => Decoration.set(boxesIn(set).map(({ at, w }) => under(w.id === id ? w.with(!w.open) : w).range(at)));
+// New boxes, each folded as it was.
+function placed(old: DecorationSet, boxes: { line: number; w: UnderLine }[], doc: Text) {
+  const was = new Map(boxesIn(old).map(({ w }) => [w.id, w.open]));
+  return Decoration.set(boxes.map(({ line, w }) => under(was.has(w.id) ? w.with(was.get(w.id)!) : w).range(doc.line(Math.max(1, Math.min(line, doc.lines))).to)), true);
+}
+
 // One discussion: a bar (who, how many replies, resolved, ask, open on the forge), then its notes.
 // Resolved ones start folded; a click on the bar folds or unfolds.
-class ThreadBox extends WidgetType {
-  constructor(readonly th: Thread, readonly ask: (th: Thread) => void) { super(); }
-  eq(o: ThreadBox) { return JSON.stringify(o.th) === JSON.stringify(this.th); }
-  toDOM() {
+class ThreadBox extends UnderLine {
+  constructor(readonly th: Thread, readonly ask: (th: Thread) => void, open = !th.resolved) { super(th.id, open); }
+  with(open: boolean) { return new ThreadBox(this.th, this.ask, open); }
+  eq(o: ThreadBox) { return o.open === this.open && JSON.stringify(o.th) === JSON.stringify(this.th); }
+  toDOM(view: EditorView) {
     const th = this.th, d = document.createElement("div");
     d.className = "cm-thread" + (th.resolved ? " resolved" : "");
     const el = (tag: string, cls: string, text = "") => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -365,12 +393,9 @@ class ThreadBox extends WidgetType {
       if (!c) return;
       navigator.clipboard?.writeText(c.text).then(() => { c.button.classList.add("done"); setTimeout(() => c.button.classList.remove("done"), 1200); }).catch(() => {});
     });
-    let open = !th.resolved;
-    const fold = () => { for (const x of notes) x.style.display = open ? "" : "none"; };
-    bar.onmousedown = (e) => { if ((e.target as HTMLElement).closest("a,button")) return; e.preventDefault(); open = !open; fold(); };
-    d.append(bar, ...notes);
-    fold();
-    return d;
+    bar.onmousedown = (e) => { if ((e.target as HTMLElement).closest("a,button")) return; e.preventDefault(); view.dispatch({ effects: foldBox.of(th.id) }); };
+    d.append(bar, ...(this.open ? notes : []));
+    return underLine(d);
   }
   ignoreEvent() { return true; }
 }
@@ -379,16 +404,58 @@ const threadsField = StateField.define<DecorationSet>({
   update(set, tr) {
     for (const e of tr.effects) if (e.is(setThreads)) {
       const doc = tr.state.doc, { threads, ask } = e.value;
-      const ds = threads.filter((th) => th.line && th.line <= doc.lines)
-        .map((th) => Decoration.widget({ widget: new ThreadBox(th, ask), block: true, side: 1 }).range(doc.line(th.line!).to))
-        .sort((a, b) => a.from - b.from);
-      return Decoration.set(ds);
-    }
+      return placed(set, threads.filter((th) => th.line && th.line <= doc.lines).map((th) => ({ line: th.line!, w: new ThreadBox(th, ask) })), doc);
+    } else if (e.is(foldBox)) return foldIn(set, e.value);
     return set.map(tr.changes);
   },
   provide: (f) => EditorView.decorations.from(f),
 });
-export const reviewThreads: Extension = threadsField;
+
+// ---- what the agent found in the review, under its lines --------------------------------------
+
+export type FindingActions = { fix: (f: Finding) => void; ask: (f: Finding) => void; dismiss: (f: Finding) => void };
+export const setFindings = StateEffect.define<{ list: Finding[]; on: FindingActions }>();
+// Names between backticks as code.
+const withCode = (el: HTMLElement, text: string) => text.split("`").forEach((t, i) => { if (i % 2) { const c = document.createElement("code"); c.textContent = t; el.append(c); } else el.append(t); });
+// One finding: the claim; a click unfolds the case where it goes wrong.
+class FindingBox extends UnderLine {
+  constructor(readonly f: Finding, readonly on: FindingActions, open = false) { super(f.id, open); }
+  with(open: boolean) { return new FindingBox(this.f, this.on, open); }
+  eq(o: FindingBox) { return o.open === this.open && JSON.stringify(o.f) === JSON.stringify(this.f); }
+  toDOM(view: EditorView) {
+    const f = this.f, d = document.createElement("div"), bar = document.createElement("div"), claim = document.createElement("b"), more = document.createElement("div");
+    d.className = `cm-thread cm-finding ${f.severity}`;
+    bar.className = "cm-threadbar"; more.className = "cm-note";
+    claim.className = "grow"; withCode(claim, f.claim); withCode(more, f.when);
+    bar.append(claim);
+    if (f.gone) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "line changed"; bar.append(t); }
+    const act = (label: string, title: string, run: () => void) => {
+      const b = document.createElement("button");
+      b.textContent = label; b.title = title; b.onmousedown = (e) => { e.preventDefault(); e.stopPropagation(); run(); };
+      bar.append(b);
+    };
+    act("fix", "Have the agent fix it", () => this.on.fix(f));
+    act("ask", "Ask the agent about it", () => this.on.ask(f));
+    act("dismiss", "Dismiss (Space x)", () => this.on.dismiss(f));
+    bar.onmousedown = (e) => { e.preventDefault(); view.dispatch({ effects: foldBox.of(f.id) }); };
+    d.append(bar);
+    if (this.open) d.append(more);
+    return underLine(d);
+  }
+  ignoreEvent() { return true; }
+}
+const findingsField = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(set, tr) {
+    for (const e of tr.effects) if (e.is(setFindings)) {
+      const doc = tr.state.doc, { list, on } = e.value;
+      return placed(set, list.map((f) => ({ line: f.line, w: new FindingBox(f, on) })), doc);
+    } else if (e.is(foldBox)) return foldIn(set, e.value);
+    return set.map(tr.changes);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+export const reviewThreads: Extension = [threadsField, findingsField];
 
 // ---- highlighted line ranges (asked-for lines, the hovered box's lines) ----------------------
 

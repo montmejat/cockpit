@@ -56,8 +56,8 @@
       "id": "review",
       "name": "Review mode and merge requests",
       "status": "working",
-      "description": "Check out a merge request or two branches and see changed boxes, files and git lists against the point where the branch left its target. The merge request's discussions (glab/gh) show under their lines in the editor and in the git tab, and the agent reads them through its review_threads tool. A Merge requests tab (and a compact list in the git tab's review picker) tracks every open MR/PR: stacks from their base down (an MR targeting another's branch merges after it), where each stands (CI, merge blockers, reviewers and approvals, open discussions, size), what waits on your review, in an order you set by dragging.",
-      "modules": ["cockpit/review", "cockpit/review-state", "cockpit/mrs", "cockpit/web/src/components/MrList", "cockpit/web/src/components/MrTab", "cockpit/web/src/lib/mrs.svelte", "cockpit/web/src/lib/mrstack"]
+      "description": "Check out a merge request or two branches and see changed boxes, files and git lists against the point where the branch left its target. The merge request's discussions (glab/gh) show under their lines in the editor and in the git tab, and the agent reads them through its review_threads tool. When you ask, the agent looks for what the change breaks: one pass finds, a second tries to disprove, and what stands shows as a short finding on its line, to fix, ask about or dismiss. A Merge requests tab (and a compact list in the git tab's review picker) tracks every open MR/PR: stacks from their base down (an MR targeting another's branch merges after it), where each stands (CI, merge blockers, reviewers and approvals, open discussions, size), what waits on your review, in an order you set by dragging.",
+      "modules": ["cockpit/review", "cockpit/review-state", "cockpit/findings", "cockpit/mrs", "cockpit/web/src/components/FindingList", "cockpit/web/src/lib/findings.svelte", "cockpit/web/src/components/MrList", "cockpit/web/src/components/MrTab", "cockpit/web/src/lib/mrs.svelte", "cockpit/web/src/lib/mrstack"]
     },
     {
       "id": "guardrails",

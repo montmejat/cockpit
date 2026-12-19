@@ -83,7 +83,13 @@ export interface Review {
   removedDiagrams: { id: string; question: string }[];
   threads: Thread[] | null; // the merge request's discussions; null: not fetched (yet), or no merge request
   threadsError: string | null;
+  findings: Findings;
 }
+// What the agent found in the review (src/findings.ts). at null: not run yet; dropped: how many
+// didn't hold when checked; skipped: files left out of a change too large to read whole.
+export interface Findings { busy: string; error: string | null; at: string | null; head: string | null; list: Finding[]; dropped: number; skipped: string[] }
+// gone: its line was changed since.
+export interface Finding { id: string; path: string; line: number; claim: string; when: string; severity: "breaks" | "risk"; gone: boolean }
 // A discussion on the merge request (src/review.ts): on a file's line (line in the new version,
 // or oldLine on a removed one), or on the whole request (path null). `older`: written against
 // another commit than the one checked out, so its line may have moved.
