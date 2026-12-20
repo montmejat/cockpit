@@ -459,13 +459,7 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .tree .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
-/* a project's root (a workspace's): its name as a heading, kept in view while its files scroll; the
-   chevron only on hover, or when it's folded */
-.tree .troot{position:sticky;top:0;z-index:1;height:28px;padding-left:12px;font-weight:600;background:var(--side);background-image:none}
-.tree .troot:not(:first-child){margin-top:8px}
-.tree .troot .trootchev{margin-left:auto;flex:none;fill:none;stroke:var(--icon);stroke-width:1;stroke-linecap:round;stroke-linejoin:round;opacity:0}
-.tree .troot:hover .trootchev,.tree .troot.shut .trootchev,.tree .troot:focus-visible .trootchev{opacity:1}
-.tree .troot.shut .tname{color:var(--muted)}
+.tree .troot{padding-left:8px;font-weight:600;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}.tree .troot:first-child{margin-top:0}
 .tree .folder.changed .tname{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
 .tree .fl{font-family:var(--mono);font-weight:700;font-size:var(--fs-xs);letter-spacing:-.3px;line-height:16px}.tree .fl.long{font-size:var(--fs-2xs);letter-spacing:-.6px}
 .tree .agentdot{color:var(--hot);font-size:var(--fs-s)}
@@ -867,7 +861,7 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 .ddellines .dl i{display:inline-block;width:4.5ch;margin-right:12px;padding-right:6px;text-align:right;font-style:normal;color:var(--muted);user-select:none}
 /* the review card's line keeps its height whether it shows the end button or a spinner */
 .review .rhead{min-height:22px}.review .rhead .spin{margin-left:auto}
-/* Home (Home.svelte): quiet native grouped list, subtle shared ambient tint, live change status */
+/* Home (Home.svelte): quiet native grouped list, subtle shared ambient tint, live branch & change status */
 #home{flex:1;min-height:0;overflow:auto;background:var(--bg);display:flex}
 #home .hwrap{width:100%;max-width:560px;margin:auto;padding:48px 24px}
 #home .hhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 4px 12px}
@@ -884,6 +878,10 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 #home .hname{font-weight:600;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #home .hpath{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-s);line-height:var(--lh-s);font-weight:400;color:var(--muted)}
 #home .hmeta{display:flex;align-items:center;gap:6px;flex:none;max-width:48%}
+#home .hbranch{display:inline-flex;align-items:center;gap:4px;min-width:0;padding:2px 8px;border-radius:var(--r-pill);background:color-mix(in oklab,var(--fg) 6%,transparent);color:var(--muted);font-size:var(--fs-s);line-height:var(--lh-s);font-weight:500}
+#home .hbranch span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#home .hbranch svg{flex:none;fill:none;stroke:var(--icon);stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+#home .hbranch .hahead{flex:none;color:var(--accent);font-weight:600}
 #home .hchg{flex:none;padding:0 6px;height:var(--ctl-xs);line-height:var(--ctl-xs);border-radius:var(--r-pill);background:color-mix(in oklab,var(--warn) 16%,transparent);color:var(--warn);font-size:var(--fs-s);font-weight:600;font-variant-numeric:tabular-nums}
 #home button.hdel{flex:none;display:grid;place-items:center;width:0;height:var(--ctl-s);margin-right:0;padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;overflow:hidden;transition:opacity .12s,width .12s,margin-right .12s}
 #home button.hdel svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round}
@@ -894,7 +892,6 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 #home .hadd input{flex:1;min-width:0;font-family:var(--mono,monospace);background:var(--card);border:1px solid var(--line);border-radius:var(--r-m);padding:4px 10px;color:var(--fg)}
 #home .hadd input:focus{outline:none;border-color:var(--accent)}
 #home .hstale{font-weight:600}#home .hnote{margin:8px 0 0;color:var(--bad);font-size:var(--fs-s)}
-#home button.hmore{color:var(--muted)}#home button.hmore:hover{color:var(--accent)}
 #home .hfile{margin:12px 4px 0;font-size:var(--fs-s);line-height:var(--lh-s);overflow-wrap:anywhere}
 /* the side panel's boxes (git: project picker, commit box, changes, history): --well, soft in dark mode */
 #side .gsec{background:var(--well)}
