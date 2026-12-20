@@ -11,16 +11,14 @@
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches; // no folding animation then
   import { many, projects, type Lite } from "../lib/projects.svelte";
 
-  // A project card's fold button (shown while the pointer is over the card): every folder of that
-  // project folded, the card itself staying open.
+  // A project card's fold button (shown while the pointer is over the card, and only while one of
+  // its folders is open): every folder of that project folded, the card itself staying open.
   const dirsOf = (p: Lite) => {
     const out = new Set<string>();
     for (const f of p.L.files) { const parts = (p.prefix + f).split("/"); for (let i = 1; i < parts.length; i++) out.add(parts.slice(0, i).join("/") + "/"); }
     out.delete(rootKey(p.prefix));
     return [...out];
   };
-  let folding = $state("");
-  function foldIn(p: Lite) { const ds = dirsOf(p); if (ds.some((d) => folders[d])) folding = p.name; collapseAll(ds); }
 
   const STEP = 12, PAD = 8; // indent per level, left padding
   // The indent guides of a row at depth d: one faint line per level, under its folder's chevron.
@@ -101,9 +99,8 @@
         <div class="tchead">
           <button class="tctoggle" onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path} aria-expanded={open}>{p.name}</button>
           {#if p.L.status.length}<span class="gcount" title="{p.L.status.length} uncommitted changes">{p.L.status.length}</span>{/if}
-          {#if open}
-            {@const any = dirsOf(p).some((d) => folders[d])}
-            <button type="button" class="ftfold tcfold" class:done={!any} class:folding={folding === p.name} title={any ? `Fold every folder of ${p.name}` : "Every folder is folded"} aria-label="Fold every folder of {p.name}" onclick={() => foldIn(p)} onanimationend={() => (folding = "")}>
+          {#if open && dirsOf(p).some((d) => folders[d])}
+            <button type="button" class="ftfold tcfold" title="Fold every folder of {p.name}" aria-label="Fold every folder of {p.name}" onclick={() => collapseAll(dirsOf(p))}>
               <Icon name="chevrons-down-up" size={14} /></button>
           {/if}
           <Icon name="chevron-down" size={12} class="tcchev" />
