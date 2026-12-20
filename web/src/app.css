@@ -461,22 +461,14 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .tree .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
-/* TRIAL (FileTree.svelte): looks for a workspace's project names */
-.tree .tswitch{display:flex;align-items:center;gap:8px;padding:4px 12px 8px;font-size:var(--fs-s);color:var(--muted)}
-.tree .tswitch button{border:0;background:none;padding:0;font:inherit;color:var(--muted)}.tree .tswitch button.on{color:var(--accent);font-weight:600}
-.look-wells .tcard{margin:0 8px 8px;border-radius:var(--r-l);background:var(--well);overflow:clip}
-.look-wells button.tchead{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;line-height:var(--lh-m);border:0;border-radius:0;font:inherit;font-weight:600;color:var(--fg);background:color-mix(in oklab,var(--fg) 5%,var(--well));text-align:left}
-.look-wells button.tchead:hover{background:color-mix(in oklab,var(--fg) 8%,var(--well))}
-.look-wells .tctitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.look-wells .tcchev{flex:none;fill:none;stroke:var(--icon);stroke-width:1;transition:transform .16s;transform:rotate(-90deg)}.look-wells .tcard.open .tcchev{transform:none}
-.look-wells .tcbody{padding:4px 0}
-@media (prefers-reduced-motion:reduce){.look-wells .tcchev{transition:none}}
-.look-folder .troot3 .tname{font-weight:600}
-.look-pill .trootp{display:flex;padding:4px 8px}
-.look-pill button.tpill{display:inline-flex;align-items:center;gap:4px;height:var(--ctl-s);padding:0 8px;border:0;border-radius:var(--r-m);background:none;font:inherit;font-weight:500;color:var(--muted)}
-.look-pill button.tpill.raised{background:var(--card);color:var(--fg)}
-.look-pill button.tpill svg{fill:none;stroke:currentColor;stroke-width:1}
-.tree .troot{padding-left:8px;font-weight:600;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}.tree .troot:first-child{margin-top:0}
+/* a workspace's project in the files tree (FileTree.svelte): a card, its name as the header on a tint */
+.tree .tcard{margin:0 8px 8px;border-radius:var(--r-l);background:var(--well);overflow:clip}
+.tree button.tchead{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;line-height:var(--lh-m);border:0;border-radius:0;font:inherit;font-weight:600;color:var(--fg);background:color-mix(in oklab,var(--fg) 5%,var(--well));text-align:left}
+.tree button.tchead:hover{background:color-mix(in oklab,var(--fg) 8%,var(--well))}
+.tree .tctitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .tcchev{flex:none;fill:none;stroke:var(--icon);stroke-width:1;transition:transform .16s;transform:rotate(-90deg)}.tree .tcard.open .tcchev{transform:none}
+.tree .tcbody{padding:4px 0}
+@media (prefers-reduced-motion:reduce){.tree .tcchev{transition:none}}
 .tree .folder.changed .tname{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
 .tree .fl{font-family:var(--mono);font-weight:700;font-size:var(--fs-xs);letter-spacing:-.3px;line-height:16px}.tree .fl.long{font-size:var(--fs-2xs);letter-spacing:-.6px}
 .tree .agentdot{color:var(--hot);font-size:var(--fs-s)}

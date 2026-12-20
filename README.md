@@ -217,7 +217,7 @@ projects in one window; opening one of its projects opens just that one.
 - The window is the workspace's, named after it. The map shows any project's diagrams: pick the
   project at the start of the breadcrumb, from the ☰ list (a section per project), or from the
   menu under the workspace's name; the project tab follows the map.
-- Files: a root folder per project. Git: a section per project (fold it by its name). Quick open
+- Files: a card per project, its name as the header (click it to fold its files). Git: a section per project (fold it by its name). Quick open
   and search cover them all; the editor saves each file in its project, with that project's
   language server. Behind the window, the workspace's host (`src/workspace-host.ts`) runs a server
   per project, started with it and stopped with it.
