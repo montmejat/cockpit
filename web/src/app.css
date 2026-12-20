@@ -464,9 +464,10 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 /* a workspace's project in the files tree (FileTree.svelte): a card, its name as the header on a tint */
 .tree:has(.tcard){padding:8px 0 0}
 .tree .tcard{margin:0 8px 8px;border-radius:var(--r-l);background:var(--well);overflow:clip}
-.tree button.tchead{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;line-height:var(--lh-m);border:0;border-radius:0;font:inherit;font-weight:600;color:var(--fg);background:color-mix(in oklab,var(--fg) 5%,var(--well));text-align:left}
-.tree button.tchead:hover{background:color-mix(in oklab,var(--fg) 8%,var(--well))}
-.tree .tctitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree .tchead{position:relative;display:flex;align-items:center;gap:6px;padding:2px 10px;min-height:var(--ctl);background:color-mix(in oklab,var(--fg) 5%,var(--well))}
+.tree button.tctoggle{flex:1;min-width:0;padding:0;border:0;border-radius:0;background:none;font:inherit;font-weight:600;line-height:var(--lh-m);color:var(--fg);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree button.tctoggle::before{content:"";position:absolute;inset:0}
+.tree .tchead:hover{background:color-mix(in oklab,var(--fg) 8%,var(--well))}
 .tree .tcchev{flex:none;fill:none;stroke:var(--icon);stroke-width:1;transition:transform .16s;transform:rotate(-90deg)}.tree .tcard.open .tcchev{transform:none}
 .tree .tcbody{padding:4px 0}
 @media (prefers-reduced-motion:reduce){.tree .tcchev{transition:none}}
@@ -949,12 +950,14 @@ button.gco{background:none}.grow-wrap:hover:has(button.gco) .grow-row{padding-ri
 .ftop{flex:none;display:flex;align-items:center;gap:6px;height:28px;padding:0 6px 0 12px}
 .ftname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-xs);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 button.ftfold{display:grid;place-items:center;width:var(--ctl-s);height:var(--ctl-s);padding:0;border:0;border-radius:var(--r-s);background:none;color:var(--muted);opacity:0;transition:opacity .12s}
-button.ftfold.ftfloat{position:absolute;top:40px;right:10px;z-index:4;background:var(--side)}
 #side:hover button.ftfold,button.ftfold:focus-visible{opacity:1}#side:hover button.ftfold.done{opacity:.35}button.ftfold:hover{color:var(--fg);background:var(--btn-hover)}
 button.ftfold svg{fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
 button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 @keyframes foldup{40%{transform:scaleY(.55)}}
 @media (prefers-reduced-motion:reduce){button.ftfold.folding svg{animation:none}}
+/* a project card's fold button: over the header's toggle, shown while the pointer is over its card */
+#side .tree button.tcfold{position:relative;z-index:1;opacity:0}
+#side .tree .tcard:hover button.tcfold,#side .tree button.tcfold:focus-visible{opacity:1}#side .tree .tcard:hover button.tcfold.done{opacity:.35}
 
 /* The review under the branch line: one quiet line (the top bar's pill already says what it reviews
    and how big), not a card. Its files and discussions: a soft block like the work's, review-tinted. */

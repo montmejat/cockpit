@@ -17,7 +17,7 @@
 
   // Its width: drag the right edge (kept between visits), double-click the edge for the default.
   let width = $state(savedWidth("cockpit-side-width", 280));
-  // Every folder in the tree (a workspace's project rows too), folded by the ⌃ button over the tree (shown on hover) or a click on the files tab while on it.
+  // Every folder in the tree (a workspace's project cards too), folded by a click on the files tab while on it, or by the ⌃ button over the tree (shown on hover) for a lone project.
   const roots = many ? projects.map((x) => rootKey(x.prefix)) : [];
   const dirs = $derived.by(() => {
     const out = new Set<string>(roots);
@@ -57,14 +57,10 @@
   {#if ui.side === "files" && !many}
     <!-- over the tree, outside its scroller (as VS Code does): what it is of, and the fold button,
          shown while the pointer is over the sidebar; the scrollbar starts below it. In a workspace,
-         each project already has its own root heading in the tree, so the fold button floats cleanly
-         at the top-right of the tree on hover instead of adding a duplicate bar. -->
+         each project's card has a fold button of its own (FileTree.svelte). -->
     <div class="ftop"><span class="ftname" title={S.project}>{S.project}</span>
       <button type="button" class="ftfold" class:done={!anyOpen} class:folding title={anyOpen ? "Fold every folder" : "Every folder is folded"} aria-label="Fold every folder" onclick={foldAll} onanimationend={() => (folding = false)}>
         <Icon name="chevrons-down-up" size={14} /></button></div>
-  {:else if ui.side === "files" && many}
-    <button type="button" class="ftfold ftfloat" class:done={!anyOpen} class:folding title={anyOpen ? "Fold every folder" : "Every folder is folded"} aria-label="Fold every folder" onclick={foldAll} onanimationend={() => (folding = false)}>
-      <Icon name="chevrons-down-up" size={14} /></button>
   {/if}
   {#if ui.side === "git" && many}
     <!-- in a workspace, the project the git panel shows: a header over it, outside it (like the

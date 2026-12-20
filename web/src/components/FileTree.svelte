@@ -4,12 +4,23 @@
   // their git status. Folders with uncommitted changes, or holding the open file, open by themselves
   // until you open or close them; the agent's current files carry a dot. In a workspace, each
   // project (projects.svelte.ts) is a card: its name as the card's header, its files folding under it.
-  import { C, cur, folders, openFile, rootKey, S, setFolder } from "../lib/state.svelte";
+  import { C, cur, folders, openFile, rootKey, S, setFolder, collapseAll } from "../lib/state.svelte";
   import { fileIcon, SHAPES } from "../lib/fileicons";
   import Icon from "./ui/Icon.svelte";
   import { slide } from "svelte/transition";
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches; // no folding animation then
   import { many, projects, type Lite } from "../lib/projects.svelte";
+
+  // A project card's fold button (shown while the pointer is over the card): every folder of that
+  // project folded, the card itself staying open.
+  const dirsOf = (p: Lite) => {
+    const out = new Set<string>();
+    for (const f of p.L.files) { const parts = (p.prefix + f).split("/"); for (let i = 1; i < parts.length; i++) out.add(parts.slice(0, i).join("/") + "/"); }
+    out.delete(rootKey(p.prefix));
+    return [...out];
+  };
+  let folding = $state("");
+  function foldIn(p: Lite) { const ds = dirsOf(p); if (ds.some((d) => folders[d])) folding = p.name; collapseAll(ds); }
 
   const STEP = 12, PAD = 8; // indent per level, left padding
   // The indent guides of a row at depth d: one faint line per level, under its folder's chevron.
@@ -86,11 +97,17 @@
     {#each trees as { p, tree } (p.name)}
       {@const open = folders[rootKey(p.prefix)] ?? true}
       <div class="tcard" class:open>
-        <button class="tchead" onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path} aria-expanded={open}>
-          <span class="tctitle">{p.name}</span>
+        <!-- the whole header folds the card (the name's button covers it); the fold button sits over it -->
+        <div class="tchead">
+          <button class="tctoggle" onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path} aria-expanded={open}>{p.name}</button>
           {#if p.L.status.length}<span class="gcount" title="{p.L.status.length} uncommitted changes">{p.L.status.length}</span>{/if}
+          {#if open}
+            {@const any = dirsOf(p).some((d) => folders[d])}
+            <button type="button" class="ftfold tcfold" class:done={!any} class:folding={folding === p.name} title={any ? `Fold every folder of ${p.name}` : "Every folder is folded"} aria-label="Fold every folder of {p.name}" onclick={() => foldIn(p)} onanimationend={() => (folding = "")}>
+              <Icon name="chevrons-down-up" size={14} /></button>
+          {/if}
           <Icon name="chevron-down" size={12} class="tcchev" />
-        </button>
+        </div>
         {#if open}<div class="tcbody" transition:slide={{ duration: still ? 0 : 160 }}>{@render dir(tree, 0)}</div>{/if}
       </div>
     {/each}
