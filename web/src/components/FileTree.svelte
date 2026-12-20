@@ -9,11 +9,11 @@
   import Icon from "./ui/Icon.svelte";
   import { slide } from "svelte/transition";
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches; // no folding animation then
-  import { many, projects, type Lite } from "../lib/projects.svelte";
+  import { many, projects, type Lite, type Project } from "../lib/projects.svelte";
 
   // A project card's fold button (shown while the pointer is over the card, and only while one of
   // its folders is open): every folder of that project folded, the card itself staying open.
-  const dirsOf = (p: Lite) => {
+  const dirsOf = (p: Project) => {
     const out = new Set<string>();
     for (const f of p.L.files) { const parts = (p.prefix + f).split("/"); for (let i = 1; i < parts.length; i++) out.add(parts.slice(0, i).join("/") + "/"); }
     out.delete(rootKey(p.prefix));
