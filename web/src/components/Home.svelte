@@ -1,6 +1,7 @@
 <script lang="ts">
   // Home: where cockpit opens. The workspace (or the lone project) by name, and its projects side by
-  // side, none above the others: a card each, a click opens its map. In a workspace, also where it
+  // side, none above the others: a card each, a click opens its map (no branch: which one is checked
+  // out is git's business, in the git tab). In a workspace, also where it
   // is kept (its workspace.json), and its projects managed: one more, one out, the window reloaded.
   // Adding and removing are the host's (src/workspace-host.ts): it starts or stops that project's
   // server; the page learns its projects when it loads, so it loads again.
@@ -48,7 +49,6 @@
         {#if !adding}
           <div class="hacts">
             {#if stale}<button class="link hstale" onclick={() => location.reload()}>Reload</button>{/if}
-            <button disabled={busy} onclick={() => (win ? add() : (adding = true))}>+ Add project</button>
           </div>
         {/if}
       </div>
@@ -57,8 +57,6 @@
     <div class="hgrid raised">
       {#each projects as p (p.name)}
         {@const chg = p.L.changedFiles?.length ?? 0}
-        {@const branch = p.L.git?.branch}
-        {@const ahead = p.L.git?.ahead ?? 0}
         <div class="hrow">
           <button class="hcard" onclick={() => open(p.name, p.L)}>
             <span class="htext">
@@ -66,13 +64,6 @@
               <span class="hpath">{p.L.summary || tilde(p.path)}</span>
             </span>
             <span class="hmeta">
-              {#if branch}
-                <span class="hbranch" title={branch}>
-                  <Icon name="git-branch" size={12} />
-                  <span>{branch}</span>
-                  {#if ahead > 0}<span class="hahead">+{ahead}</span>{/if}
-                </span>
-              {/if}
               {#if chg > 0}<span class="hchg" title="{chg} uncommitted changes">{chg}</span>{/if}
             </span>
           </button>
@@ -96,7 +87,7 @@
         {/if}
         {#if note}<p class="hnote">{note}</p>{/if}
         <p class="hfile muted">
-          Kept in <button class="link mono" title="Copy the path" onclick={copy}>{tilde(file)}</button>{#if copied}<span> (copied)</span>{/if}
+          {#if !adding}<button class="link hmore" disabled={busy} onclick={() => (win ? add() : (adding = true))}>Add a project</button><span>&nbsp;·&nbsp;</span>{/if}Kept in <button class="link mono" title="Copy the path" onclick={copy}>{tilde(file)}</button>{#if copied}<span> (copied)</span>{/if}
           {#if S.workspace.system}<br />Shared note: <span class="mono">{tilde(S.workspace.system)}</span>{/if}
         </p>
       </div>

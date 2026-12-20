@@ -83,9 +83,9 @@
   {#if many}
     {#each trees as { p, tree } (p.name)}
       {@const open = folders[rootKey(p.prefix)] ?? true}
-      <button class="trow folder troot" class:changed={p.L.status.length > 0} onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path}>
-        <span class="tlead"><Icon name="chevron-right" class={open ? "chev open" : "chev"} /></span>
+      <button class="trow folder troot" class:shut={!open} class:changed={p.L.status.length > 0} onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path} aria-expanded={open}>
         <span class="tname">{p.name}</span>
+        <Icon name={open ? "chevron-down" : "chevron-right"} size={12} class="trootchev" />
       </button>
       {#if open}{@render dir(tree, 1)}{/if}
     {/each}

@@ -24,7 +24,13 @@
   import { api } from "./lib/code";
   import { tick } from "svelte";
 
-  let rightWidth = $state(savedWidth("cockpit-right-width", 390, 280));
+  // The chat's width, one kept for reviews and one for the rest of the time: most of the time is
+  // spent with the agents, so the chat is wide (40% of the window at first); in a review the code
+  // and its diffs need the room, so it's narrower there (390 at first).
+  const reviewing = $derived(projects.some((p) => p.L.review));
+  const chat = $derived(reviewing ? { key: "cockpit-right-width", def: 390 } : { key: "cockpit-chat-width", def: Math.round(window.innerWidth * 0.4) });
+  let rightWidth = $state(0);
+  $effect.pre(() => { rightWidth = savedWidth(chat.key, chat.def, 280); });
   let term = $state<Terminal>();
   let palette: Palette;
 
@@ -119,7 +125,8 @@
   </section>
   <!-- kept mounted when closed, so the chat keeps following the agent -->
   <aside id="right" class:hide={!ui.right} style:width="{rightWidth}px">
-    <Grip bind:width={rightWidth} def={390} key="cockpit-right-width" edge="left" min={280} />
+    <!-- mounted again when the width switches, so the new one is put on the grid too -->
+    {#key chat.key}<Grip bind:width={rightWidth} def={chat.def} key={chat.key} edge="left" min={280} />{/key}
     <Chats hidden={!ui.right} onactivity={(ask) => { if (ask) showChat(); }} />
   </aside>
 </main>
