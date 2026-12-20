@@ -462,6 +462,7 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
 /* a workspace's project in the files tree (FileTree.svelte): a card, its name as the header on a tint */
+.tree:has(.tcard){padding:8px 0 0}
 .tree .tcard{margin:0 8px 8px;border-radius:var(--r-l);background:var(--well);overflow:clip}
 .tree button.tchead{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;line-height:var(--lh-m);border:0;border-radius:0;font:inherit;font-weight:600;color:var(--fg);background:color-mix(in oklab,var(--fg) 5%,var(--well));text-align:left}
 .tree button.tchead:hover{background:color-mix(in oklab,var(--fg) 8%,var(--well))}
