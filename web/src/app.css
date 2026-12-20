@@ -496,6 +496,11 @@ button.chip:hover{color:var(--accent);background:color-mix(in oklab,var(--accent
 /* chat */
 .chat.hide{display:none}
 #right.hide{display:none}
+/* the chat in the middle (main.chatmid): it and the tabs swap places, the tabs keep the chat's width;
+   the conversation keeps a reading width */
+main.chatmid #right{order:1;flex:1;width:auto !important;min-width:0;border-left:0}
+main.chatmid #center{order:2;flex:none;position:relative;border-left:1px solid var(--line)}
+main.chatmid #right .chat{padding-inline:max(0px,calc((100% - 840px) / 2))}
 .ctools{display:flex;align-items:center;gap:6px;height:var(--bar-h);flex-shrink:0;padding:0 8px}
 .ctname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* other agents at work: a small count by the history's clock; "!" when one waits for an Allow/Deny */

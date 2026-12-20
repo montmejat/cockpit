@@ -233,6 +233,7 @@ export const ui = $state({
   picked: null as string | null, // the box clicked on the map
   insp: null as Insp, // the section open in the sidebar's project tab
   right: store.get("cockpit-right-open", "1") === "1", // the chat panel is shown: Ctrl+L
+  chatMid: store.get("cockpit-chat-mid", "0") === "1", // the chat in the middle, the tabs (code, map) on the side in its place
   zooming: false, // a zoom animation is running
   help: store.get("cockpit-help", "0") === "1", // F1: show the how-to hints (legend, breadcrumb, details)
 });
@@ -311,6 +312,9 @@ export function openDiagram(id: string, node?: string, project?: string) {
   saveTabs();
 }
 export function showChat() { setRight(true); }
+// The chat and the tabs swap places: the chat in the middle when you're mostly talking to the
+// agents, on the side when the code (a diff, a review) needs the room.
+export function setChatMid(mid: boolean) { ui.chatMid = mid; store.set("cockpit-chat-mid", mid ? "1" : "0"); }
 export function setRight(open: boolean) { ui.right = open; store.set("cockpit-right-open", open ? "1" : "0"); }
 // Ctrl+L, like Cursor: open the chat with the cursor in the message box, or close the panel.
 // Ctrl+L: open the chat and go to it; when it's open but you're elsewhere (the terminal, the

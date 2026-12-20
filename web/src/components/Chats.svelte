@@ -8,7 +8,7 @@
   // you're in another window says so in a notification.
   import { onMount } from "svelte";
   import { api } from "../lib/code";
-  import { chatFocus, S, store } from "../lib/state.svelte";
+  import { chatFocus, S, setChatMid, store, ui } from "../lib/state.svelte";
   import { live } from "../lib/live";
   import type { ChatAgent, ChatSession, ChatTabs } from "../lib/types";
   import Chat from "./Chat.svelte";
@@ -185,6 +185,10 @@
         <IconButton label="History: your conversations in this project" icon="history" on={soloList} onclick={() => soloChat?.toggleHistory()} />
       </span>
       <IconButton label="Split: another chat below, in this tab" icon="rows-2" onclick={() => api.post(base + "split", { pane: shown[0] })} />
+    {/if}
+    {#if base === "api/chat/"}
+      {#if shown.length > 1}<span class="grow"></span>{/if}
+      <IconButton label={ui.chatMid ? "Chat to the side: the code back in the middle" : "Chat to the middle: the code goes to the side"} icon={ui.chatMid ? "panel-right" : "columns-3"} onclick={() => setChatMid(!ui.chatMid)} />
     {/if}
   </div>
   {#each shown as id, i (id)}

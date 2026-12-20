@@ -107,9 +107,11 @@
 {#if M.cockpit && !M.cockpit.release}<SelfFix />{/if}
 <Header ontoggleterm={() => term?.toggle(true)} />
 {#if specimen}<Specimen />{:else}
-<main>
+<!-- chatmid: the chat in the middle and the tabs on the side, in its place (setChatMid) -->
+<main class:chatmid={ui.chatMid && ui.right}>
   <Sidebar />
-  <section id="center">
+  <section id="center" style:width={ui.chatMid && ui.right ? rightWidth + "px" : null}>
+    {#if ui.chatMid && ui.right}<Grip bind:width={rightWidth} def={390} key="cockpit-right-width" edge="left" min={280} />{/if}
     <TabBar />
     <div id="work">
       <MapView hidden={ui.home || cur().kind !== "map"} />
@@ -119,7 +121,7 @@
   </section>
   <!-- kept mounted when closed, so the chat keeps following the agent -->
   <aside id="right" class:hide={!ui.right} style:width="{rightWidth}px">
-    <Grip bind:width={rightWidth} def={390} key="cockpit-right-width" edge="left" min={280} />
+    {#if !(ui.chatMid && ui.right)}<Grip bind:width={rightWidth} def={390} key="cockpit-right-width" edge="left" min={280} />{/if}
     <Chats hidden={!ui.right} onactivity={(ask) => { if (ask) showChat(); }} />
   </aside>
 </main>
