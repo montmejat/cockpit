@@ -59,6 +59,10 @@ const BRIDGE: &str = r#"(() => {
     close: () => call("close"),
     restart: () => call("restart"),
     notify: (title, body, urgent) => call("notify", { title, body, urgent }),
+    clipboardImage: () => call("clipboard_image"),
+    fileImage: (uri) => call("file_image", { uri }),
+    snapshot: () => call("snapshot"),
+    screenScale: () => call("screen_scale"),
   };
 })();"#;
 
@@ -358,6 +362,18 @@ fn run(project: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The window's screen scale: GTK's surface scale (fractional), not the widget's whole one.
+fn screen_scale(win: &adw::ApplicationWindow) -> f64 {
+    win.surface().map(|s| s.property::<f64>("scale")).unwrap_or(1.0)
+}
+
+/// Tell the page the screen's scale changed (web/src/lib/crisp.ts listens).
+fn tell_scale(ui: &Ui) {
+    if !trusted(&ui.view) { return }
+    let js = format!("window.dispatchEvent(new CustomEvent('cockpit-screen-scale', {{ detail: {} }}))", screen_scale(&ui.win));
+    ui.view.evaluate_javascript(&js, None, None, None::<&gio::Cancellable>, |_| {});
+}
+
 // ---- The page's calls (window.cockpitDesktop) ---------------------------------------------------
 
 /// Only the cockpit page (from its local server) and the loading page may drive the window.
@@ -373,6 +389,9 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
     let win = &ui.win;
     match msg["cmd"].as_str().unwrap_or("") {
         "state" => answer(serde_json::json!({ "maximized": win.is_maximized(), "fullscreen": win.is_fullscreen() })),
+        // The screen's scale (1.25 at 125%). The page's devicePixelRatio is WebKit's, the next whole
+        // one (2), which GTK shrinks to this: lines land on screen pixels on this one's grid (crisp.ts).
+        "screen_scale" => answer(screen_scale(win).into()),
         "minimize" => { win.minimize(); answer(true.into()) }
         "toggle_maximize" => {
             if win.is_maximized() { win.unmaximize() } else { win.maximize() }
@@ -405,6 +424,14 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
             Ok(mut child) => { std::thread::spawn(move || { let _ = child.wait(); }); answer(true.into()) } // reaped when it closes
             Err(e) => answer(serde_json::json!({ "error": format!("couldn't start another window: {e}") })),
         },
+        // What the window shows, as the owner sees it (device pixels), as PNG: with what they drew
+        // around something wrong (src/selffix.ts).
+        "snapshot" => ui.view.snapshot(webkit6::SnapshotRegion::Visible, webkit6::SnapshotOptions::NONE, gio::Cancellable::NONE, move |r| {
+            answer(match r {
+                Ok(t) => serde_json::json!({ "media": "image/png", "data": glib::base64_encode(&t.save_to_png_bytes()).as_str() }),
+                Err(e) => serde_json::json!({ "error": e.to_string() }),
+            })
+        }),
         "start_drag" => {
             // From the press that is still down: GNOME moves the window until it's released.
             let press = ui.press.borrow().clone();
@@ -417,6 +444,14 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
                 }
             }
             answer(true.into())
+        }
+        // The clipboard's image, for a paste into the chat: WebKitGTK 6 gives the page none.
+        "clipboard_image" => clipboard_image(win.clipboard(), answer),
+        // An image file dropped on the page (a file:// URI or a path), as PNG, or null.
+        "file_image" => {
+            let uri = msg["uri"].as_str().unwrap_or("");
+            let file = if uri.starts_with("file://") { gio::File::for_uri(uri) } else { gio::File::for_path(uri) };
+            answer(gdk::Texture::from_file(&file).ok().map(png_json).unwrap_or(serde_json::Value::Null))
         }
         // A folder, for the page to use (a project to add to the workspace): its path, or null.
         "pick_folder" => pick_folder(move |p| answer(p.map(|p| serde_json::json!(p.to_string_lossy())).unwrap_or(serde_json::Value::Null))),
@@ -434,6 +469,33 @@ fn on_message(ui: &Ui, msg: &str, reply: webkit6::ScriptMessageReply, ctx: javas
         }
         other => answer(serde_json::json!({ "error": format!("unknown call {other:?}") })),
     }
+}
+
+/// The clipboard's image as PNG ({ media, data: base64 }), or null: a picture (a screenshot, an
+/// image viewer's copy), else the first file copied (a file manager's copy) when it is an image.
+fn clipboard_image(cb: gdk::Clipboard, done: impl FnOnce(serde_json::Value) + 'static) {
+    glib::spawn_future_local(async move {
+        let png = png_json;
+        let formats = cb.formats();
+        let mut out = None;
+        if formats.contains_type(gdk::Texture::static_type()) {
+            out = cb.read_texture_future().await.ok().flatten().map(png);
+        }
+        if out.is_none() && formats.contains_type(gdk::FileList::static_type()) {
+            if let Ok(v) = cb.read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT).await {
+                out = v.get::<gdk::FileList>().ok()
+                    .and_then(|l| l.files().into_iter().next())
+                    .and_then(|f| gdk::Texture::from_file(&f).ok())
+                    .map(png);
+            }
+        }
+        done(out.unwrap_or(serde_json::Value::Null));
+    });
+}
+
+/// An image for the page: { media, data: base64 PNG }.
+fn png_json(t: gdk::Texture) -> serde_json::Value {
+    serde_json::json!({ "media": "image/png", "data": glib::base64_encode(&t.save_to_png_bytes()).as_str() })
 }
 
 // ---- Notifications -------------------------------------------------------------------------------
@@ -567,7 +629,9 @@ fn build(app: &adw::Application) {
         }
     }
     // Right click → Inspect Element, with COCKPIT_DEVTOOLS=1.
+    // With it, the page's console goes to stdout too (its errors, from a launch in a terminal).
     settings.set_enable_developer_extras(std::env::var_os("COCKPIT_DEVTOOLS").is_some());
+    settings.set_enable_write_console_messages_to_stdout(std::env::var_os("COCKPIT_DEVTOOLS").is_some());
 
     let view = webkit6::WebView::builder().user_content_manager(&content).settings(&settings).build();
     view.set_hexpand(true);
@@ -618,6 +682,15 @@ fn build(app: &adw::Application) {
             decision.ignore();
             return true;
         }
+        // A file dropped where the page doesn't take it would replace the page with it: never.
+        if kind == webkit6::PolicyDecisionType::NavigationAction {
+            if let Some(nav) = decision.downcast_ref::<webkit6::NavigationPolicyDecision>() {
+                if nav.navigation_action().and_then(|a| a.request()).and_then(|r| r.uri()).is_some_and(|u| u.starts_with("file:")) {
+                    decision.ignore();
+                    return true;
+                }
+            }
+        }
         false
     });
 
@@ -627,6 +700,14 @@ fn build(app: &adw::Application) {
         glib::Propagation::Proceed
     });
     win.connect_maximized_notify(geometry::save);
+    // The screen's scale changes (another monitor, or GNOME's settings): the page re-snaps its lines.
+    win.connect_realize(|w| {
+        if let Some(surface) = w.surface() {
+            surface.connect_notify_local(Some("scale"), |_, _| {
+                if let Some(ui) = ui() { tell_scale(&ui) }
+            });
+        }
+    });
     notify::watch(&win);
 
     show_loading(&shared);

@@ -80,8 +80,8 @@ export function createGit(root: string) {
     c.stdin?.end();
   });
   // Git that must work (staging, committing): fails with git's own message.
-  const run = (args: string[], input?: string) => new Promise<string>((done, fail) => {
-    const c = execFile("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 }, (e, out, err) =>
+  const run = (args: string[], input?: string, opts: { env?: NodeJS.ProcessEnv; timeout?: number } = {}) => new Promise<string>((done, fail) => {
+    const c = execFile("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20, ...opts }, (e, out, err) =>
       e ? fail(Object.assign(new Error(String(err || out || e.message).trim().split("\n").slice(-6).join("\n")), { stderr: String(err ?? "") })) : done(String(out).trimEnd()));
     c.stdin?.end(input);
   });
@@ -182,6 +182,24 @@ export function createGit(root: string) {
     return { head: await read("rev-parse", "--short", "HEAD") };
   }
 
+  // Fetching and pulling from the git tab. Never a prompt: a remote that wants a password or an
+  // unknown host key fails with git's message instead of hanging; a minute at most.
+  const remote = { env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || "ssh -o BatchMode=yes" }, timeout: 60_000 };
+  async function fetch() {
+    if (!(await read("remote"))) throw new Error("this project has no remote");
+    await run(["fetch", "--all", "--prune", "--quiet"], undefined, remote);
+  }
+  // Fast-forward only: a branch that went its own way is left to the terminal.
+  async function pull() {
+    if (!(await read("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"))) throw new Error("this branch has no upstream");
+    await run(["pull", "--ff-only", "--quiet"], undefined, remote).catch((e: Error & { stderr?: string }) => {
+      const files = overwritten(e.stderr ?? "");
+      if (files.length) throw new Error(`Can't pull: ${files.length === 1 ? "1 uncommitted file" : files.length + " uncommitted files"} would be overwritten (${files.slice(0, 3).join(", ")}${files.length > 3 ? ", …" : ""}). Commit or stash first.`);
+      if (/not possible to fast-forward|diverg/i.test(e.message)) throw new Error("Can't fast-forward: this branch and its upstream have both moved. Merge or rebase in a terminal.");
+      throw e;
+    });
+  }
+
   async function numstat() {
     const [staged, unstaged] = await Promise.all([read("diff", "--cached", "--numstat"), read("diff", "--numstat")]);
     return { staged: parseNumstat(staged), unstaged: parseNumstat(unstaged) };
@@ -208,7 +226,7 @@ export function createGit(root: string) {
     return { sha: full, subject, author, date, body: (body ?? "").trim(), patch: rest.join("\x1e").replace(/^\n+/, "") };
   }
 
-  return { read, run, status, tip, filesBetween, files, head, changedLines, hunks, stage, discard, switchTo, commit, numstat, graph, fileDiff, commitPatch };
+  return { read, run, status, tip, filesBetween, files, head, changedLines, hunks, stage, discard, switchTo, commit, fetch, pull, numstat, graph, fileDiff, commitPatch };
 }
 
 export type Git = ReturnType<typeof createGit>;

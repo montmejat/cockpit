@@ -1,24 +1,26 @@
 <script lang="ts">
-  // One chat pane (Chats.svelte stacks them). Cockpit runs the agent itself (src/chat.ts); the pane follows it live:
-  // replies stream in, tool calls show as one line each (click for more), auto mode's questions
-  // as Allow/Deny cards. The bar has a tab per open conversation (each shows whether its agent works,
-  // waits for you, or finished unseen); the clock opens the history: every past conversation, to
-  // search and reopen, and how many agents work with no tab. An agent with
+  // One chat pane: one conversation (Chats.svelte has the tabs, and stacks a tab's panes). Cockpit
+  // runs the agent itself (src/chat.ts); the pane follows it live: replies stream in, tool calls show
+  // as one line each (click for more), auto mode's questions as Allow/Deny cards. The bar names the
+  // conversation; the clock opens the history: every past conversation, to search and reopen, and
+  // how many agents work with no tab. An agent with
   // its own copy of the project (src/copies.ts) has its changes over the message box, to bring in. The ring by "send" shows how full this conversation is, and
   // hovering it, how much of your plan's limits you've used.
   import { onMount, tick, untrack } from "svelte";
   import { api, codeRefs, copyTargetAt, fileRefAt, mdGrowing } from "../lib/code";
   import { projects } from "../lib/projects.svelte";
   import { viewing } from "../lib/viewing";
-  import { chatAttach, chatDraft, chatFocus, copyRev, openCopyDiff, openFile, S, type ChatAttached } from "../lib/state.svelte";
-  import type { ChatAgent, ChatCopy, ChatTabs, ChatItem, ChatSession, Usage } from "../lib/types";
+  import { chatAttach, chatDraft, chatFocus, copyRev, openCopyDiff, openFile, S, store, type ChatAttached } from "../lib/state.svelte";
+  import type { ChatAgent, ChatCopy, ChatItem, ChatSession, Usage } from "../lib/types";
+  import Icon from "./ui/Icon.svelte";
   import IconButton from "./ui/IconButton.svelte";
   import Tab from "./ui/Tab.svelte";
   import Menu from "./ui/Menu.svelte";
 
-  let { pane, hidden, onactivity, agents, tabs, compact, listen, closable }: {
-    pane: number; hidden: boolean; onactivity: (ask: boolean) => void; agents: ChatAgent[];
-    tabs: ChatTabs[number] | null; compact: boolean;
+  // `base`: the chat's API (the project's; in cockpit dev also the one on cockpit's checkout, SelfFix.svelte)
+  let { pane, hidden, onactivity, agents, compact, listen, closable, titled = true, listOpen = $bindable(false), base = "api/chat/" }: {
+    pane: number; hidden: boolean; onactivity: (ask: boolean) => void; agents: ChatAgent[]; base?: string;
+    compact: boolean; titled?: boolean; listOpen?: boolean;
     listen: (pane: number, f: (e: any) => void) => () => void; closable: boolean;
   } = $props();
 
@@ -50,9 +52,10 @@
   };
   // The agents working on conversations with no tab, and those of them waiting for an Allow/Deny.
   const others = $derived(agents.filter((a) => a.tab == null && (a.busy || a.asking)));
-  const mine = $derived((tabs?.keys ?? []).flatMap((k) => agents.filter((a) => a.key === k)));
-  let key = 0; // the conversation shown
-  // What each tab has in its message box.
+  let key = $state(0); // the conversation shown
+  const mine = $derived(agents.filter((a) => a.key === key));
+  const me = $derived(mine[0]);
+  // What each conversation shown here had in the message box.
   const drafts = new Map<number, { text: string; images: Pasted[]; attached: ChatAttached[] }>();
   const othersAsking = $derived(others.filter((a) => a.asking).length);
   let text = $state("");
@@ -88,13 +91,15 @@
   let near = true;
   let list = $state<ChatSession[] | null>(null); // the conversations list, when open
   let usage: Usage | null = $state(null);
-  let hover = $state(false), pinned = $state(false), ctxEl: HTMLElement;
+  let hover = $state(false), pinned = $state(false), ctxEl = $state<HTMLElement>();
   const ctxPct = $derived(context ? Math.min(100, (100 * context.used) / context.max) : null);
   let listEl = $state<HTMLElement>(), titleEl = $state<HTMLElement>();
   const unpin = (e: PointerEvent) => {
     if (pinned && !ctxEl?.contains(e.target as Node)) pinned = false;
-    if (list && !listEl?.contains(e.target as Node) && !titleEl?.contains(e.target as Node)) list = null;
+    if (list && !listEl?.contains(e.target as Node) && !titleEl?.contains(e.target as Node) && !(e.target as HTMLElement)?.closest?.(".chist")) list = null;
   };
+  // The history closed: the messages are back, at their end (hidden, they lost their scroll).
+  $effect(() => { if (!list) untrack(() => stick(true)); });
   // File and code-name links in replies: every project of the window, this one first.
   const resolve = $derived(codeRefs([...projects].sort((a, b) => +b.here - +a.here).map((p) => ({ name: p.name, prefix: p.prefix, files: p.L.files ?? [], modules: p.L.modules ?? [] }))));
   // Copy a code block; the button shows a tick for a moment.
@@ -167,12 +172,15 @@
 
   // What you have open (lib/viewing.ts) goes with your message when it changed since the last one
   // in this conversation; its chip over the message box shows it, and its × leaves it out.
-  const view = $derived(viewing());
+  // The fix panel's chat (SelfFix.svelte) is bare: the conversation and the message box, nothing
+  // about the project (no history, split, model, context, "describe", nor what's open sent along).
+  const bare = $derived(base !== "api/chat/");
+  const view = $derived(bare ? null : viewing());
   let sentView = $state(""), skipView = $state("");
   const shownView = $derived(view && view.key !== sentView && view.key !== skipView ? view : null);
   // What's open, removed or already sent: offered again, faintly, for one click to add it back.
   const offeredView = $derived(view && !shownView ? view : null);
-  const post = (what: string, body: object = {}) => api.post("api/chat/" + what, { pane, ...body });
+  const post = (what: string, body: object = {}) => api.post(base + what, { pane, ...body });
   function send() {
     const t = text.trim();
     if (!t && !images.length && !attached.length) return;
@@ -212,13 +220,43 @@
   }
   function onPaste(e: ClipboardEvent) {
     const files = [...(e.clipboardData?.items ?? [])].filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter((f): f is File => !!f);
-    if (files.length) { e.preventDefault(); addImages(files); }
+    if (files.length) { e.preventDefault(); addImages(files); return; }
+    // The desktop app (WebKitGTK 6) hands the page no image: a screenshot pastes nothing, an image
+    // file copied pastes its path. The app reads the clipboard's image itself; no image, the text goes in.
+    const txt = e.clipboardData?.getData("text/plain") ?? "", t = txt.trim();
+    const imgPath = !t.includes("\n") && /^(file:\/\/)?\/.*\.(png|jpe?g|gif|webp|bmp|tiff?|avif|heic)$/i.test(t);
+    const desk = window.cockpitDesktop;
+    if (!desk?.clipboardImage || (txt && !imgPath)) return;
+    e.preventDefault();
+    const el = e.currentTarget as HTMLTextAreaElement, from = el.selectionStart, to = el.selectionEnd;
+    desk.clipboardImage().then(async (img) => {
+      if (img?.data) addImages([await fileOf(img)]);
+      else if (txt) { el.setRangeText(txt, from, to, "end"); text = el.value; }
+    }).catch((err) => (pasteErr = "couldn't read the clipboard: " + err));
   }
+  const fileOf = async (img: { media: string; data: string }) =>
+    new File([await (await fetch(`data:${img.media};base64,${img.data}`)).blob()], "pasted.png", { type: img.media });
+  // Images dropped anywhere on the chat. The desktop app's WebKit may give only the files' URIs:
+  // the app reads those.
+  const IMG = /\.(png|jpe?g|gif|webp|bmp|tiff?|avif|heic)$/i;
   function onDrop(e: DragEvent) {
     const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
-    if (files.length) { e.preventDefault(); addImages(files); }
+    if (files.length) { e.preventDefault(); addImages(files); return; }
+    const uris = (e.dataTransfer?.getData("text/uri-list") || e.dataTransfer?.getData("text/plain") || "")
+      .split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith("#") && IMG.test(s));
+    const desk = window.cockpitDesktop;
+    if (!uris.length || !desk?.fileImage) return;
+    e.preventDefault();
+    pasteErr = "";
+    Promise.all(uris.map((u) => desk.fileImage!(u))).then(async (imgs) => {
+      const ok = imgs.filter((i): i is { media: string; data: string } => !!i?.data);
+      if (ok.length < imgs.length) pasteErr = "couldn't read that image";
+      if (ok.length) addImages(await Promise.all(ok.map(fileOf)));
+    }).catch((err) => (pasteErr = "couldn't read the image: " + err));
   }
-  async function loadUsage() { try { usage = await api.get<Usage>("api/chat/usage"); } catch {} }
+  async function loadUsage() { try { usage = await api.get<Usage>(base + "usage"); } catch {} }
+  export function toggleHistory() { showList(); }
+  $effect(() => { listOpen = !!list; });
   async function showList() {
     if (list) { list = null; return; }
     // Show the names already known at once (no "loading…" flash, no title flicker), then refresh.
@@ -235,27 +273,19 @@
   });
   // Never left on "loading…": once asked, the list is either there (maybe empty) or says why not.
   async function refreshList() {
-    try { const l = await api.get<ChatSession[]>("api/chat/sessions"); names = Array.isArray(l) ? l : []; listErr = ""; if (list) list = names; }
+    try { const l = await api.get<ChatSession[]>(base + "sessions"); names = Array.isArray(l) ? l : []; listErr = ""; if (list) list = names; }
     catch (e) { listErr = String(e instanceof Error ? e.message : e); }
     listed = true;
   }
   // Agents started here whose conversation Claude Code doesn't list yet (no transcript so far).
   const unlisted = $derived(list ? others.filter((a) => !a.session || !list!.some((s) => s.id === a.session)) : []);
   const nameOf = (id: string | null) => (id && names.find((x) => x.id === id)?.title) || (id ? "Chat" : "New chat");
-  const select = (k: number) => { list = null; post("tab", { key: k }); };
-  // Ctrl+PageUp / Ctrl+PageDown: the tab before or after, as in the terminal.
-  function tabKeys(e: KeyboardEvent) {
-    if (!e.ctrlKey || e.altKey || e.metaKey || (e.key !== "PageUp" && e.key !== "PageDown") || mine.length < 2) return;
-    e.preventDefault(); e.stopPropagation();
-    const i = mine.findIndex((a) => a.key === tabs?.on), n = mine.length;
-    select(mine[(i + (e.key === "PageDown" ? 1 : n - 1)) % n].key);
-  }
   async function openSession(id: string) {
     list = null;
-    const r = await api.post<{ pane?: number }>("api/chat/open", { pane, id });
+    const r = await api.post<{ pane?: number }>(base + "open", { pane, id });
     if (r?.pane != null) chatFocus.pane = r.pane;
   }
-  // The tabs' names ("Chat 3", or its /rename title), looked up once when it changes
+  // The conversation's name ("Chat 3", or its /rename title), looked up once when it changes
   // (a new conversation isn't listed until its first reply: asked again when a turn ends).
   let names = $state<ChatSession[]>([]);
   let listed = $state(false), listErr = $state(""); // asked at least once: an empty list then means no conversations yet
@@ -268,7 +298,7 @@
   });
   // Deleting a past conversation: one click.
   async function remove(id: string) {
-    const r = await api.post<{ error?: string }>("api/chat/delete", { id }).catch((e) => ({ error: String(e) }));
+    const r = await api.post<{ error?: string }>(base + "delete", { id }).catch((e) => ({ error: String(e) }));
     if (!r?.error) await refreshList();
   }
 
@@ -284,51 +314,47 @@
   };
   const level = (pct: number) => (pct >= 90 ? "bad" : pct >= 70 ? "warn" : "");
   const toolIcon: Record<string, string> = { running: "<span class='spin'></span>", ok: "<span class=ok>✓</span>", error: "<span class=bad>✗</span>" };
-  const fresh = $derived(!S.diagrams.length);
-  // In a workspace window: every project, each in its own .cockpit/, and how they fit together.
-  // The chat is the viewed project's (each project's server has its own).
-  const wsNames = $derived(S.workspace?.projects.map((p) => p.name) ?? []);
-  const describe = () => post("send", { text: wsNames.length > 1
-    ? `Describe the projects of this workspace (${wsNames.join(", ")}), each in its own .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as each one needs. Then write how they fit together in the workspace's SYSTEM.md. Don't change the code.`
+  // The projects still to describe: loaded, with code (a folder of configs has nothing for
+  // .cockpit/), and no diagram yet. In a workspace, each in its own .cockpit/, and how they fit
+  // together; the chat is the viewed project's (each project's server has its own).
+  // "Don't ask": projects the owner doesn't want described, by path, never offered again.
+  let skipped = $state<string[]>((() => { try { return JSON.parse(store.get("cockpit-no-describe", "[]")); } catch { return []; } })());
+  const todoP = $derived(projects.filter((p) => p.L.project && p.L.code && !p.L.diagrams.length && !skipped.includes(p.path)));
+  const todo = $derived(todoP.map((p) => p.name));
+  const skip = () => { skipped = [...skipped, ...todoP.map((p) => p.path)]; store.set("cockpit-no-describe", JSON.stringify(skipped)); };
+  const fresh = $derived(!bare && todo.length > 0);
+  const inWs = $derived((S.workspace?.projects.length ?? 0) > 1);
+  const describe = () => post("send", { text: inWs
+    ? `Describe ${todo.length === 1 ? "the project " + todo[0] : "the projects " + todo.join(", ")} of this workspace, each in its own .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as each one needs. Then ${S.workspace?.system ? "add to" : "write"} how ${todo.length === 1 ? "it fits with the others" : "they fit together"} in the workspace's SYSTEM.md. Don't change the code.`
     : "Describe this project in .cockpit/: the summary, the features, and the diagrams that best explain how it works, as many as this project needs. Don't change the code." });
 </script>
 
 <svelte:window onpointerdown={unpin} onkeydown={(e) => { if (e.key === "Escape") { pinned = false; list = null; } }} />
 
-{#snippet copyMark()}<svg class="ccopyi" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M5 3v10M5 9c0-2 6-1 6-4.5M5 3.2a1.2 1.2 0 1 0 0 .1M11 4.3a1.2 1.2 0 1 0 0 .1M5 12.8a1.2 1.2 0 1 0 0 .1" /></svg>{/snippet}
+{#snippet copyMark()}<Icon name="git-branch" size={12} class="ccopyi" />{/snippet}
 
-<section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onkeydown={tabKeys} onfocusin={() => (chatFocus.pane = pane)}>
+<section class="chat" class:hide={hidden} class:compact data-pane={pane} role="presentation" onfocusin={() => { if (base === "api/chat/") chatFocus.pane = pane; }} ondrop={onDrop}>
+  {#if !bare && titled}
   <div class="ctools">
-    <div class="segs" role="tablist" aria-label="Open conversations">
-      {#each mine as a (a.key)}
-        <Tab on={a.key === tabs?.on} title={a.preview || "A new conversation"} onselect={() => { if (a.key !== tabs?.on) select(a.key); }}
-          onclose={mine.length > 1 || closable || a.session ? () => post("tab/close", { key: a.key }) : undefined}
-          closeLabel="Close this tab (the conversation stays in the history, and keeps working if it is)">
-          {#if a.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if a.busy}<span class="spin"></span>{:else if a.unread}<span class="cunread" title="Finished"></span>{/if}{#if a.copy}<span class="cmark" title="Works in its own copy of the project">{@render copyMark()}</span>{/if}<span class="ctname">{nameOf(a.session)}</span>
-        </Tab>
-      {/each}
-    </div>
-    <IconButton label="New conversation" onclick={() => { list = null; post("new"); }}>
-      <path d="M8 3.5v9M3.5 8h9" />
-    </IconButton>
+    <span class="ctitle" title={me?.preview || "A new conversation"}>
+      {#if me?.asking}<span class="cstate asking" title="Waiting for you">!</span>{:else if me?.busy}<span class="spin"></span>{/if}{#if me?.copy}<span class="cmark" title="Works in its own copy of the project">{@render copyMark()}</span>{/if}<span class="ctname">{nameOf(session)}</span>
+    </span>
     <span class="grow"></span>
     <span class="chist" bind:this={titleEl}>
       {#if others.length}<span class="cagents" class:asking={othersAsking > 0} title={othersAsking ? `${othersAsking} with no tab waiting for you` : `${others.length} more working, with no tab`}>{#if othersAsking}!{:else}<span class="spin"></span>{/if}{others.length}</span>{/if}
-      <IconButton label="History: your conversations in this project" on={!!list} onclick={showList}>
-        <path d="M3.2 5.6A5.3 5.3 0 1 1 2.7 8M2.8 3v2.8h2.8M8 5.2V8l2 1.4" />
-      </IconButton>
+      <IconButton label="History: your conversations in this project" icon="history" on={!!list} onclick={showList} />
     </span>
-    <IconButton label="Split: another chat below" onclick={() => post("split")}>
-      <rect x="3" y="3" width="10" height="10" rx="1.5" /><path d="M3 8h10" />
-    </IconButton>
-    {#if closable}<IconButton label="Close this pane (its conversations stay in the history, and keep working if they are)" onclick={() => post("close")}>
-      <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />
-    </IconButton>{/if}
+    <IconButton label="Split: another chat below, in this tab" icon="rows-2" onclick={() => post("split")} />
+    {#if closable}<IconButton label="Close this pane (its conversation stays in the history, and keeps working if it is)" icon="x" onclick={() => post("close")} />{/if}
   </div>
+  {/if}
   {#if list}
+    <!-- in the messages' place, not floating over them: WebKitGTK drew a scroller in a floating,
+         shadowed box through a resampled layer (blurry text) -->
     <div class="clist" bind:this={listEl}>
       <input class="cfind" type="search" placeholder="Search conversations" aria-label="Search conversations" bind:this={findEl} bind:value={find}
         onkeydown={(e) => { if (e.key === "Enter" && found.length) openSession(found[0].id); }} />
+      <div class="clscroll">
       {#if !list.length && !unlisted.length}<p class="muted">{!listed ? "loading…" : listErr ? "Couldn't list the conversations: " + listErr : "No conversations yet."}</p>
       {:else if find.trim() && !found.length}<p class="muted">Nothing matches.</p>{/if}
       {#each find.trim() ? [] : unlisted as a (a.session ?? a.preview)}
@@ -347,13 +373,14 @@
           {#if s.busy || s.asking}<span class="cstate" class:asking={s.asking}>{#if s.asking}!{:else}<span class="spin"></span>{/if}</span>{/if}
           {#if !s.busy && !agents.some((a) => a.session === s.id && a.tab != null)}
             <button class="cdel" onclick={() => remove(s.id)} title="Delete this conversation for good (Claude Code's copy too)" aria-label="Delete this conversation">
-              <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" /></svg></button>
+              <Icon name="trash-2" size={12} /></button>
           {/if}
         </div>
       {/each}
+      </div>
     </div>
   {/if}
-   <div class="msgs" bind:this={msgs} onscroll={() => (near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60)}>
+   <div class="msgs" class:hide={!!list} bind:this={msgs} onscroll={() => (near = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60)}>
     {#each items as it (it.id)}
       {#if it.kind === "user"}<div class="cuser">{#if it.chips?.length}<div class="cchips">{#each it.chips as c}<span class="cchip">{c}</span>{/each}</div>{/if}{#if it.thumbs?.length || it.images}<div class="cthumbs">{#each it.thumbs ?? [] as t}<img src={t} alt="pasted" />{:else}<span class="muted">🖼 image</span>{/each}</div>{/if}{it.text}</div>
       {:else if it.kind === "text"}{#if it.text}{@const [kept, rest] = mdGrowing(it.id, it.text, resolve)}<div class="ctext" onclick={clickRef} role="presentation">{@html kept}{@html rest}</div>{/if}
@@ -383,8 +410,9 @@
       {/if}
     {:else}
       <div class="cempty">
-        {#if fresh}<p class="muted">{wsNames.length > 1 ? "These projects have" : "This project has"} no description yet.</p>
-          <button onclick={describe}>{wsNames.length > 1 ? `Describe the ${wsNames.length} projects` : "Describe this project"}</button>{/if}
+        {#if fresh}<p class="muted" title={inWs && todo.length > 1 ? todo.join(", ") : undefined}>{!inWs ? "No description yet." : todo.length === 1 ? `${todo[0]} has no description yet.` : `${todo.length} projects have no description yet.`}</p>
+          <div class="crow"><button onclick={describe}>{!inWs ? "Describe this project" : todo.length === 1 ? "Describe " + todo[0] : `Describe the ${todo.length} projects`}</button>
+            <button class="link" title="Stop asking to describe {todo.length === 1 && inWs ? todo[0] : 'these'}" onclick={skip}>Don't ask</button></div>{/if}
       </div>
     {/each}
   </div>
@@ -439,21 +467,22 @@
         {#if pasteErr}<span class="bad">{pasteErr}</span>{/if}
       </div>
     {/if}
-    <textarea onpaste={onPaste} ondrop={onDrop} rows={compact ? 1 : 3} bind:this={ta} bind:value={text} placeholder="Ask the agent…"
+    <textarea onpaste={onPaste} rows={compact ? 1 : 3} bind:this={ta} bind:value={text} placeholder="Ask the agent…"
       onkeydown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } else if (e.key === "Backspace" && !text && attached.length) { e.preventDefault(); attached = attached.slice(0, -1); } }}></textarea>
       {#if attached.length || shownView || offeredView}
       <div class="cchips pending">
-        {#if shownView}<span class="cchip cview" title={"Sent with your message, so the agent knows what \"this\" is:\n\n" + shownView.text.split("\n").slice(1).join("\n")}>{shownView.label}<button type="button" title="Don't send it" aria-label="Don't send what's open" onclick={() => (skipView = shownView!.key)}><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button></span>
+        {#if shownView}<span class="cchip cview" title={"Sent with your message, so the agent knows what \"this\" is:\n\n" + shownView.text.split("\n").slice(1).join("\n")}>{shownView.label}<button type="button" title="Don't send it" aria-label="Don't send what's open" onclick={() => (skipView = shownView!.key)}><Icon name="x" size={10} /></button></span>
         {:else if offeredView}<button type="button" class="cchip cadd" title="Send what's open with your message" onclick={() => { skipView = ""; sentView = ""; }}>+ {offeredView.label}</button>{/if}
-        {#each attached as a, i (a.label)}<span class="cchip" class:bad={a.bad} title={a.text.length > 1500 ? a.text.slice(0, 1500) + "\n…" : a.text}>{a.label}<button type="button" title="Remove" aria-label="Remove" onclick={() => (attached = attached.filter((_, j) => j !== i))}><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6" /></svg></button></span>{/each}
+        {#each attached as a, i (a.label)}<span class="cchip" class:bad={a.bad} title={a.text.length > 1500 ? a.text.slice(0, 1500) + "\n…" : a.text}>{a.label}<button type="button" title="Remove" aria-label="Remove" onclick={() => (attached = attached.filter((_, j) => j !== i))}><Icon name="x" size={10} /></button></span>{/each}
       </div>
       {/if}
     </div>
     <div class="crow">
       {#if busy}<span class="muted cwork"><span class="spin"></span>working…</span>{/if}
       <span class="grow"></span>
-      {#if models.length > 1}<Menu up label="Model the agent answers with" value={model} options={models} onpick={(m) => { model = m; post("model", { model }); }} />{/if}
+      {#if !bare && models.length > 1}<Menu up label="Model the agent answers with" value={model} options={models} onpick={(m) => { model = m; post("model", { model }); }} />{/if}
       <!-- how full the context is: a ring by "send"; hovering shows the numbers and plan usage, a click keeps them open -->
+      {#if !bare}
       <span class="ctx" bind:this={ctxEl} role="group" onmouseenter={() => (hover = true)} onmouseleave={() => (hover = false)}>
         <button type="button" class="ring {ctxPct == null ? '' : level(ctxPct)}" onclick={() => (pinned = !pinned)}
           aria-label={context ? `Context ${Math.round(ctxPct ?? 0)}% used; plan usage` : "Context and plan usage"} aria-expanded={hover || pinned}>
@@ -483,15 +512,16 @@
           </div>
         {/if}
       </span>
+      {/if}
       <!-- one round button in a fixed spot: stop while the agent works and nothing is typed, send otherwise
            (a message typed mid-turn reaches the agent while it works) -->
       {#if busy && !text.trim() && !images.length}
         <button type="button" class="csend stop" onclick={() => post("stop")} title="Stop the agent" aria-label="Stop the agent">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5" /></svg>
+          <Icon name="square" size={10} fill />
         </button>
       {:else}
         <button type="submit" class="csend" disabled={!text.trim() && !images.length} title="Send (Enter)" aria-label="Send">
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13V3.5M3.75 7.5 8 3.25l4.25 4.25" /></svg>
+          <Icon name="arrow-up" size={16} weight={2} />
         </button>
       {/if}
     </div>

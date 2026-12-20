@@ -21,7 +21,7 @@
 <div id="ncard" class="pop" role="dialog" aria-label={n ? n.label : nameOf(d)}>
   <div class="nchead">
     <div class="kicker">{n ? nameOf(d) : "drawn by the agents" + (d.rate ? " · " + d.rate : "")}</div>
-    <IconButton label="Close (Esc)" onclick={onclose}><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></IconButton>
+    <IconButton label="Close (Esc)" icon="x" onclick={onclose} />
   </div>
   {#if n}
     {@const ns = nodeState(n, d.id)}

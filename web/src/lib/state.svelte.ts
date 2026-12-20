@@ -5,6 +5,7 @@ import { SvelteSet } from "svelte/reactivity";
 import { api } from "./code";
 import { confirmLoss } from "./confirm.svelte";
 import { merge } from "./listmerge";
+import { live } from "./live";
 import type { DiagramNode, Live, Review, Tab, TermMeta, Thread } from "./types";
 
 // The desktop app's window (desktop/src/main.rs, BRIDGE), absent in a browser tab.
@@ -19,8 +20,15 @@ export interface Desktop {
   close(): Promise<boolean>;
   notify?(title: string, body: string, urgent: boolean): Promise<boolean>; // unless the window is the one in use (not in apps built before it)
   restart?(): Promise<boolean | { error: string }>; // a new server for the project shown (not in apps built before it)
+  // The clipboard's image (a screenshot, or an image file copied), as PNG, or null: WebKitGTK 6
+  // gives the page no file in a paste event for them (not in apps built before it)
+  clipboardImage?(): Promise<{ media: string; data: string } | null>;
+  snapshot?(): Promise<{ media: "image/png"; data: string } | { error: string }>; // what the window shows, in device pixels (not in apps built before it)
+  fileImage?(uri: string): Promise<{ media: string; data: string } | null>; // an image file dropped (file:// URI or path), as PNG
+  screenScale?(): Promise<number>; // the screen's scale (1.25 at 125%), not WebKit's devicePixelRatio (2 there) (not in apps built before it)
+
 }
-declare global { interface Window { INIT: Live & { terminals: TermMeta[] }; cockpitDesktop?: Desktop } }
+declare global { interface Window { INIT: Live & { terminals: TermMeta[] }; cockpitDesktop?: Desktop; cockpitScreenScale?: number } }
 
 const boot = window.INIT;
 export const initialTerminals: TermMeta[] = boot.terminals ?? [];
@@ -43,9 +51,7 @@ export const S: Live = (() => {
 })();
 
 export function connectLive() {
-  const es = new EventSource("api/events");
-  es.onmessage = (m) => {
-    const e = JSON.parse(m.data);
+  live("api/events", (e) => {
     const parts = e.type === "full" ? e.state : e.patch;
     // The whole state comes on (re)connecting, usually the same as the page's (it just loaded
     // with it): unchanged parts are left alone, so nothing is redrawn or fetched again for them.
@@ -57,8 +63,8 @@ export function connectLive() {
       unit: l["tests.unit"] ? merge(S.tests.unit, l["tests.unit"], (u) => u.module + "\0" + u.file) : S.tests.unit,
       integration: l["tests.integration"] ? merge(S.tests.integration, l["tests.integration"], (t) => t.file) : S.tests.integration,
     };
-  };
-  // EventSource reconnects by itself; the server starts again with the whole state.
+  });
+  // it connects again by itself; the server starts again with the whole state (live.ts)
 }
 
 // ---- small helpers -------------------------------------------------------
@@ -212,7 +218,7 @@ export function askAboutThread(th: Thread, r: Review | null, project?: string) {
 
 // ---- what is open ----------------------------------------------------------
 
-type Insp = "about" | "features" | "tests" | "problems" | null;
+type Insp = "about" | "features" | "tests" | "problems" | "private" | null;
 export type Side = "files" | "git" | "project";
 const saved = (): Tab[] => {
   try { return (JSON.parse(store.get("cockpit-tabs-" + S.project, "[]")) as Tab[]).filter((t) => t && (t.kind === "file" || t.kind === "commit" || t.kind === "diff" || t.kind === "guardrails" || t.kind === "mrs")); } catch { return []; }

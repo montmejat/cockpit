@@ -18,7 +18,7 @@ const KNOWN = {
   "src/skeleton-zig.ts": [1, "indexing"],
 };
 // Commands of their own (not the server): they may wait.
-const COMMANDS = new Set(["src/check-arch.ts", "src/modules.ts", "src/hook.ts"]);
+const COMMANDS = new Set(["src/check-arch.ts", "src/modules.ts", "src/hook.ts", "src/audit.ts"]);
 
 const root = resolve(import.meta.dirname, "../..");
 const files = readdirSync(join(root, "src"), { withFileTypes: true, recursive: true })

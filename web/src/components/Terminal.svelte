@@ -7,12 +7,13 @@
   // Each command is a block (the shell's OSC 133 marks): hovering one offers to send it, with its
   // output, to the chat; a failed one gets a pill with the same; Ctrl+L sends the selection, or
   // else the last command, and goes to the chat.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { Terminal as XTerm, type IMarker } from "@xterm/xterm";
   import { FitAddon } from "@xterm/addon-fit";
   import { api, wsUrl } from "../lib/code";
   import { attachToChat, initialTerminals, S, store, type ChatAttached } from "../lib/state.svelte";
   import type { TermMeta } from "../lib/types";
+  import { onGridChange, onLine } from "../lib/crisp";
   import IconButton from "./ui/IconButton.svelte";
   import Tab from "./ui/Tab.svelte";
 
@@ -26,6 +27,16 @@
   // when needed and closes after, so it can be generous).
   const defH = Math.max(260, Math.round(innerHeight * 0.45));
   let h = $state(Math.max(120, +store.get("cockpit-term-h", String(defH)) || defH));
+  // The line on its top edge lands on a screen pixel (crisp.ts): that edge, its bottom less its
+  // height, is put on the grid, as Grip does for the panels' widths.
+  let termEl: HTMLElement;
+  const fitH = (v: number) => { const b = termEl?.getBoundingClientRect().bottom || document.documentElement.clientHeight; return b - onLine(b - v); };
+  $effect(() => {
+    void open;
+    const snap = () => untrack(() => { h = fitH(h); });
+    snap();
+    return onGridChange(snap);
+  });
   let metas: TermMeta[] = $state([]);
   let active: string | null = $state(null);
   const views = new Map<string, View>();
@@ -44,7 +55,7 @@
     const el = document.createElement("div");
     el.className = "tview"; el.hidden = true;
     tbody.append(el);
-    const term = new XTerm({ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 12.5, lineHeight: 1.2, cursorBlink: true, scrollback: 5000, theme: theme(), allowProposedApi: true });
+    const term = new XTerm({ fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontSize: 13, lineHeight: 1.2, cursorBlink: true, scrollback: 5000, theme: theme(), allowProposedApi: true });
     const fit = new FitAddon();
     term.loadAddon(fit);
     const ws = new WebSocket(wsUrl("api/term/ws?id=" + encodeURIComponent(meta.id)));
@@ -148,7 +159,6 @@
   }
 
   // The block under the mouse, outlined, with its buttons.
-  let termEl: HTMLElement;
   let hov: { b: Block; top: number; height: number; left: number; width: number; bad: boolean } | null = $state(null);
   let mouse: { x: number; y: number } | null = null;
   function rehover() {
@@ -263,7 +273,7 @@
   function split(e: PointerEvent) {
     e.preventDefault();
     const y0 = e.clientY, h0 = h, max = () => (tbody.closest("#center") as HTMLElement).clientHeight - 120;
-    const move = (ev: PointerEvent) => (h = Math.max(100, Math.min(max(), h0 + y0 - ev.clientY)));
+    const move = (ev: PointerEvent) => (h = Math.max(100, Math.min(max(), fitH(h0 + y0 - ev.clientY))));
     const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); store.set("cockpit-term-h", String(h)); };
     addEventListener("pointermove", move); addEventListener("pointerup", up);
   }
@@ -336,10 +346,8 @@
       </div>
     {/if}
     <span class="grow"></span>
-    <IconButton label="Ask for a command  (Ctrl+K)" onclick={openAsk} on={asking}>
-      <path d="M8 2.5l1.2 3.3 3.3 1.2-3.3 1.2L8 11.5 6.8 8.2 3.5 7l3.3-1.2zM12.5 11v3M11 12.5h3" />
-    </IconButton>
-    <IconButton label="New shell  (Ctrl+Shift+`)" onclick={newTerm}><path d="M8 3.5v9M3.5 8h9" /></IconButton>
+    <IconButton label="Ask for a command  (Ctrl+K)" icon="sparkles" onclick={openAsk} on={asking} />
+    <IconButton label="New shell  (Ctrl+Shift+`)" icon="plus" onclick={newTerm} />
   </div>
   <div id="tbody" bind:this={tbody}></div>
   {#if hov}

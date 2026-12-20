@@ -1,4 +1,4 @@
-// The chat's tabs, and when an agent's process may end, with a stand-in for Claude Code.
+// The chat's tabs and their panes, and when an agent's process may end, with a stand-in for Claude Code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -9,6 +9,7 @@ import { join } from "node:path";
 const state = mkdtempSync(join(tmpdir(), "cockpit-state-"));
 process.env.COCKPIT_STATE = state; // before the modules read it
 const { createChat, outside } = await import("../src/chat.ts");
+const { outDir } = await import("../src/turns.ts");
 test.after(() => rmSync(state, { recursive: true, force: true }));
 
 // Sessions the test feeds by hand: each `run` waits for messages pushed to it.
@@ -35,29 +36,34 @@ function chat(t: { after(f: () => void): void }, name = "p" + ++n, root = mkdtem
   const f = fake();
   const c = createChat(root, name, { read: () => "" } as any, {} as any, undefined, () => null, undefined, f.run);
   t.after(() => { c.close(); rmSync(root, { recursive: true, force: true }); });
-  const tabs = (p = 0) => c.snapshot().tabs[p];
-  return { c, tabs, name, ...f };
+  // Each tab's top conversation (agent's key), the shown tab's, and the tab a conversation is in.
+  const keys = () => c.snapshot().tabs.map((x) => x.panes[0].key);
+  const shown = () => { const s = c.snapshot(); return s.tabs.find((x) => x.id === s.on)!.panes[0].key; };
+  const tabOf = (key: number) => c.snapshot().tabs.find((x) => x.panes.some((p) => p.key === key))!.id;
+  return { c, keys, shown, tabOf, name, ...f };
 }
 const init = (n: number) => ({ type: "system", subtype: "init", session_id: uuid(n) });
 const jobs = (...ids: string[]) => ({ type: "system", subtype: "background_tasks_changed", tasks: ids.map((id) => ({ task_id: id, description: id, task_type: "shell" })) });
 const result = { type: "result", subtype: "success", uuid: "r" };
+// The shown tab's top pane.
+const top = (c: any) => { const s = c.snapshot(); return s.panes.find((p: any) => p.pane === s.ids[0]); };
 
 test("a new conversation is a tab; the one left keeps working, then is put away but keeps its tab, unread", async (t) => {
-  const { c, tabs, runs } = chat(t);
-  c.reset(0);
-  assert.equal(tabs().keys.length, 1); // the first one is still empty: no second empty tab
+  const { c, keys, shown, tabOf, runs } = chat(t);
+  c.reset();
+  assert.equal(keys().length, 1); // the first one is still empty: no second empty tab
   c.send(0, "hello");
   runs[0].push(init(1)); await settle();
-  const first = tabs().on;
-  c.reset(0);
-  assert.equal(tabs().keys.length, 2);
-  assert.notEqual(tabs().on, first);
+  const first = shown(), firstTab = tabOf(first);
+  c.reset();
+  assert.equal(keys().length, 2);
+  assert.notEqual(shown(), first);
   assert.equal(runs[0].ended, false);
   runs[0].push(result); await settle();
   assert.equal(runs[0].ended, true);
   const a = c.snapshot().agents.find((x) => x.key === first)!;
   assert.deepEqual([a.unread, a.busy, a.session], [true, false, uuid(1)]);
-  c.pick(0, first);
+  c.pick(firstTab);
   assert.equal(c.snapshot().agents.find((x) => x.key === first)!.unread, false);
 });
 
@@ -65,7 +71,7 @@ test("an agent out of sight isn't ended while it has background jobs, nor before
   const { c, runs } = chat(t);
   c.send(0, "build it");
   runs[0].push(init(2)); runs[0].push(jobs("build")); runs[0].push(result); await settle();
-  c.reset(0); // idle, but its build runs
+  c.reset(); // idle, but its build runs
   assert.equal(runs[0].ended, false);
   runs[0].push(jobs()); await settle();
   runs[0].push({ type: "stream_event", event: { type: "message_start", message: { id: "m" } } }); await settle();
@@ -76,33 +82,53 @@ test("an agent out of sight isn't ended while it has background jobs, nor before
 });
 
 test("closing tabs: the neighbour shows, a working agent goes on, the last tab leaves a new conversation", async (t) => {
-  const { c, tabs, runs } = chat(t);
+  const { c, keys, shown, tabOf, runs } = chat(t);
   c.send(0, "one");
   runs[0].push(init(3)); await settle();
-  const one = tabs().on;
-  c.reset(0);
-  c.closeTab(0, tabs().on);
-  assert.deepEqual(tabs().keys, [one]);
-  c.closeTab(0, one);
-  assert.equal(tabs().keys.length, 1);
-  assert.notEqual(tabs().on, one);
+  const one = shown();
+  c.reset();
+  c.closeTab(c.snapshot().on);
+  assert.deepEqual(keys(), [one]);
+  c.closeTab(tabOf(one));
+  assert.equal(keys().length, 1);
+  assert.notEqual(shown(), one);
   const a = c.snapshot().agents.find((x) => x.key === one)!;
   assert.deepEqual([a.busy, a.tab], [true, null]);
   assert.equal(runs[0].ended, false);
   // opened again from the history: its running agent, in the empty tab's place
-  assert.deepEqual(await c.open(0, uuid(3)), { pane: c.snapshot().panes[0].pane });
-  assert.deepEqual(tabs().keys, [one]);
+  assert.deepEqual(await c.open(0, uuid(3)), { pane: top(c).pane });
+  assert.deepEqual(keys(), [one]);
 });
 
-test("a conversation has one tab: opening it from another pane goes to the pane it is in", async (t) => {
-  const { c, tabs, runs } = chat(t);
+test("a conversation is in one pane: opening it from another goes to the pane it is in, in its tab", async (t) => {
+  const { c, keys, runs } = chat(t);
   c.send(0, "one");
   runs[0].push(init(4)); await settle();
-  const first = c.snapshot().panes[0].pane, { pane } = c.split();
+  const first = top(c).pane, { pane } = c.split(first);
+  assert.deepEqual(c.snapshot().tabs[0].panes.map((p) => p.pane), [first, pane]); // split: in the same tab
   assert.deepEqual(await c.open(pane, uuid(4)), { pane: first });
-  assert.equal(tabs(1).keys.length, 1);
-  c.closeTab(pane, tabs(1).on); // a pane's last tab closes the pane
-  assert.equal(c.snapshot().panes.length, 1);
+  assert.equal(c.snapshot().tabs[0].panes.length, 2);
+  c.reset(); // another tab: the split one keeps its panes
+  assert.equal(keys().length, 2);
+  assert.deepEqual(c.snapshot().ids.length, 1);
+  await c.open(c.snapshot().ids[0], uuid(4)); // back to it
+  assert.deepEqual(c.snapshot().ids, [first, pane]);
+  c.closePane(pane);
+  assert.deepEqual(c.snapshot().ids, [first]);
+  c.closePane(first); // a tab's last pane closes the tab
+  assert.equal(keys().length, 1);
+});
+
+test("panes with tabs of their own, as cockpit kept them before, become tabs", async (t) => {
+  const { c, keys, name } = chat(t);
+  c.close();
+  writeFileSync(join(outDir(name), "chats", "current.json"), JSON.stringify({ sessions: [uuid(7), uuid(8)], tabs: [[uuid(7), uuid(9)], [uuid(8)]], model: "opus" }));
+  const again = chat(t, name);
+  const s = again.c.snapshot();
+  assert.deepEqual(s.tabs.map((x) => x.panes.length), [2, 1]);
+  assert.deepEqual(s.ids.map((id) => s.panes.find((p) => p.pane === id)!.session), [uuid(7), uuid(8)]);
+  assert.equal(again.keys().length, 2);
+  void keys;
 });
 
 // Two agents on a git project: the first works in the owner's files.
@@ -113,15 +139,15 @@ async function two(t: { after(f: () => void): void }, name?: string) {
   const ids = [n * 100 + 1, n * 100 + 2];
   x.c.send(0, "first");
   x.runs[0].push(init(ids[0])); await settle();
-  x.c.reset(0);
+  x.c.reset();
   x.c.send(0, "second");
   await until(() => x.runs.length === 2);
   x.runs[1].push(init(ids[1])); await settle();
-  const view = () => x.c.snapshot().panes[0].copy;
+  const view = () => top(x.c).copy;
   return { ...x, root, ids, view, copy: x.runs[1].cwd };
 }
 async function until(f: () => unknown) { for (let i = 0; i < 400; i++) { if (f()) return; await new Promise((r) => setTimeout(r, 10)); } throw new Error("waited too long"); }
-const notes = (c: any) => c.snapshot().panes[0].items.filter((i: any) => i.kind === "note").map((i: any) => i.text).join("\n");
+const notes = (c: any) => top(c).items.filter((i: any) => i.kind === "note").map((i: any) => i.text).join("\n");
 
 test("an agent started while another works gets its own copy, brought in on demand", async (t) => {
   const { c, runs, root, view, copy } = await two(t);
@@ -177,16 +203,16 @@ test("clash: nothing is written, then the agent is asked to sort it out in its c
 });
 
 test("its tab closed, the folder goes and the work stays with the conversation, also after a restart", async (t) => {
-  const { c, runs, root, view, copy, ids, tabs, name } = await two(t);
+  const { c, runs, root, view, copy, ids, name } = await two(t);
   writeFileSync(join(copy, "a.txt"), "work\n");
   runs[1].push(result);
   await until(() => view()?.files.length);
-  c.closeTab(0, tabs().on);
+  c.closeTab(c.snapshot().on);
   await until(() => !existsSync(copy));
   c.close();
   const again = chat(t, name, root);
   await again.c.open(0, uuid(ids[1]));
-  const v = again.c.snapshot().panes[0].copy!;
+  const v = top(again.c).copy!;
   assert.deepEqual(v.files.map((f) => f.path), ["a.txt"]);
   // going on with it is in the copy again
   again.c.send(0, "go on");
@@ -194,7 +220,7 @@ test("its tab closed, the folder goes and the work stays with the conversation, 
   assert.equal(again.runs[0].cwd, copy);
   again.runs[0].push(init(ids[1])); again.runs[0].push(result); await settle();
   await again.c.copy(0, "discard");
-  assert.equal(again.c.snapshot().panes[0].copy!.status, "discarded");
+  assert.equal(top(again.c).copy!.status, "discarded");
   assert.equal(existsSync(copy), false);
   await again.c.copy(0, "undo");
   await again.c.copy(0, "bring");
@@ -203,11 +229,11 @@ test("its tab closed, the folder goes and the work stays with the conversation, 
 
 test("stopped while its copy is made: the message isn't sent and nothing stays", async (t) => {
   const { c, runs } = await two(t);
-  c.reset(0);
+  c.reset();
   c.send(0, "third");
   await c.stop(0);
-  await until(() => !c.snapshot().panes[0].busy);
-  await until(() => !c.snapshot().panes[0].copy);
+  await until(() => !top(c).busy);
+  await until(() => !top(c).copy);
   assert.equal(runs.length, 2);
 });
 
@@ -219,16 +245,17 @@ test("in a copy, the owner's files are out of bounds", () => {
 });
 
 test("tabs survive a restart", async (t) => {
-  const { c, tabs, runs, name } = chat(t);
+  const { c, keys, tabOf, runs, name } = chat(t);
   for (const n of [5, 6]) {
-    c.reset(0); c.send(0, "x");
+    c.reset(); c.send(0, "x");
     runs.at(-1)!.push(init(n)); runs.at(-1)!.push(result); await settle();
   }
-  assert.equal(tabs().keys.length, 2);
-  c.pick(0, tabs().keys[0]);
+  assert.equal(keys().length, 2);
+  c.pick(tabOf(keys()[0]));
   c.close();
   const again = chat(t, name);
-  assert.equal(again.tabs().keys.length, 2);
+  assert.equal(again.keys().length, 2);
+  assert.equal(again.c.snapshot().on, again.c.snapshot().tabs[0].id);
   assert.deepEqual(again.c.snapshot().agents.map((a) => a.session), [uuid(5), uuid(6)]);
-  assert.equal(again.c.snapshot().panes[0].session, uuid(5));
+  assert.equal(top(again.c).session, uuid(5));
 });

@@ -8,6 +8,7 @@
   import ZoomCode from "./ZoomCode.svelte";
   import DiagramList from "./DiagramList.svelte";
   import NodeCard from "./NodeCard.svelte";
+  import Icon from "./ui/Icon.svelte";
   import { buildCy, legend, nudge, positionsOf, relayout, restyle, snapWhileDragging, syncCy, type Guides } from "../lib/diagram";
   import { byId, C, diagramChanges, M, mapTab, mp, nameOf, nodeState, openDiagram, parentOfDiagram, saveTabs, tldr, ui } from "../lib/state.svelte";
   import { api } from "../lib/code";
@@ -55,8 +56,8 @@
     if (!diagram) return;
     const pos = M.layout?.[diagram.id];
     JSON.stringify(diagram); // follow every part of it
-    if (!cy) { cy = buildCy(area, diagram, pos); wire(cy); cy.minZoom(Math.min(cy.zoom() * 0.85, 1)); }
-    else if (syncCy(cy, diagram, pos)) cy.minZoom(Math.min(cy.zoom() * 0.85, 1));
+    if (!cy) { cy = buildCy(area, diagram, pos); wire(cy); }
+    else syncCy(cy, diagram, pos);
     legendItems = legend(cy);
   });
   // What's changing moved (uncommitted code, the agent's files): restyle only.
@@ -174,7 +175,7 @@
   // The library remembers where its box is on screen. If the mouse moves while a zoom animation
   // scales the box, clicks would land off target: measure again once it ends.
   const settle = () => cy?.resize();
-  const swap = (id: string) => { const nd = byId(id)!; t.id = id; t.code = null; if (cy) { cy.scratch("_hold", true); syncCy(cy, nd, M.layout?.[id]); cy.minZoom(Math.min(cy.zoom() * 0.85, 1)); cy.scratch("_hold", false); legendItems = legend(cy); } };
+  const swap = (id: string) => { const nd = byId(id)!; t.id = id; t.code = null; if (cy) { cy.scratch("_hold", true); syncCy(cy, nd, M.layout?.[id]); cy.scratch("_hold", false); legendItems = legend(cy); } };
 
   // Where going into a box leads: a diagram before code. The box's own detail diagram; else the
   // detail diagram of a zone around it (a zone like "RT thread" stands for a whole diagram, its
@@ -306,9 +307,9 @@
   </div>
   {#if tip}<div id="tip" style="left:{tip.x}px;top:{tip.y}px">{@html tip.html}</div>{/if}
   {#if d || many}
-    <div id="crumbs">
+    <div id="crumbs" class="raised">
       <button class="dtoggle" class:on={listOpen} class:chg={changed.n > 0} class:live={changed.live}
-        title={changed.n ? `All diagrams: ${changed.n} touched by uncommitted changes${changed.live ? ", the agent is editing now" : ""}` : "All diagrams  (F1: hints)"} aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}>☰{#if changed.n}<span class="dchg" class:live={changed.live}>{changed.n}</span>{/if}</button>
+        title={changed.n ? `All diagrams: ${changed.n} touched by uncommitted changes${changed.live ? ", the agent is editing now" : ""}` : "All diagrams  (F1: hints)"} aria-expanded={listOpen} onclick={() => (listOpen = !listOpen)}><Icon name="list" />{#if changed.n}<span class="dchg" class:live={changed.live}>{changed.n}</span>{/if}</button>
       {#each chain as x, i (x.id)}
         {#if i}<span class="muted csep">›</span>{/if}
         {#if i === chain.length - 1 && !codeNode}<b>{nameOf(x)}</b>{:else}<button class="link" onclick={() => jumpTo(x.id)}>{nameOf(x)}</button>{/if}

@@ -1,5 +1,5 @@
 // Shared UI pieces stay shared. Tabs are made with web/src/components/ui/Tab.svelte, and the
-// "raised" look (the picked tab or row: a card with a 1px ring and a small shadow) is written once in
+// "raised" look (the picked tab or row: a card with a small shadow, no ring: lib/crisp.ts) is written once in
 // web/src/app.css, in the `.raised,.seg.on` rule. Copies drift: the terminal's own tabs once had their
 // ring clipped by their scroller and a focus outline on click, which the shared piece already handled.
 // Switching project in a workspace is <ProjectPick>: the git panel and the guardrails page each had their own.
@@ -31,6 +31,14 @@ for (const f of files) {
     if (sel.startsWith(":root") || sel === ".raised,.seg.on") continue;
     bad.push(`${at(m.index + m[0].indexOf("{"))}: "${sel}" draws its own raised look. Add the class "raised" to the element (or use <Tab>) instead.`);
   }
+}
+// Every shared piece is on the specimen page (?specimen), where the look is judged as a whole.
+// Confirm and Tooltips are mounted once for the whole page: the specimen asks and hovers instead.
+const specimen = readFileSync(join(web, "components/Specimen.svelte"), "utf8");
+for (const f of readdirSync(ui).filter((f) => f.endsWith(".svelte"))) {
+  const name = f.replace(/\.svelte$/, "");
+  if (["Confirm", "Tooltips", "Icon"].includes(name)) continue;
+  if (!new RegExp(`<${name}[\\s/>]`).test(specimen)) bad.push(`web/src/components/Specimen.svelte: <${name}> (components/ui) isn't on the specimen page. Show it there, in its states.`);
 }
 if (bad.length) { console.log(bad.join("\n")); console.log(`\n${bad.length} copy(ies) of a shared piece: use components/ui/`); process.exit(1); }
 console.log("tabs, project switches and the raised look come from components/ui and the one .raised rule");

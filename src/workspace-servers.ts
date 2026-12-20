@@ -37,20 +37,35 @@ function listening(port: number, proc: ChildProcess) {
   });
 }
 
+// A project's server as its siblings reach it (COCKPIT_PEERS): the chat's agent reads the review
+// open in another project of the workspace through it (project-server.ts, reviewForAgent).
+export type Peer = { name: string; port: number; token: string };
+
 export function createWorkspaceServers(ws: Workspace) {
   const children = new Map<string, Child>();
+  // Every project's port and token, picked before any starts, so each knows the others. A project
+  // added later knows them all; the ones already running don't know it.
+  const peers = new Map<string, Peer>();
+  const reserve = async (name: string) => {
+    if (!peers.has(name)) peers.set(name, { name, port: await freePort(), token: randomBytes(24).toString("base64url") });
+    return peers.get(name)!;
+  };
 
   async function start(name: string, path: string) {
-    const port = await freePort(), token = randomBytes(24).toString("base64url");
+    const { port, token } = await reserve(name);
     const proc = spawn(process.execPath, ["--import", "tsx", "src/serve.ts", path, "--port", String(port), "--workspace", ws.dir], {
-      cwd: COCKPIT, env: { ...process.env, COCKPIT_TOKEN: token, COCKPIT_CHILD: "1" }, stdio: ["pipe", "pipe", "pipe"], // stdin: closes when this server goes
+      cwd: COCKPIT, stdio: ["pipe", "pipe", "pipe"], // stdin: closes when this server goes
+      env: { ...process.env, COCKPIT_TOKEN: token, COCKPIT_CHILD: "1", COCKPIT_PEERS: JSON.stringify([...peers.values()].filter((p) => p.name !== name)) },
     });
     for (const s of [proc.stdout!, proc.stderr!]) s.on("data", (d) => process.stderr.write(String(d).replace(/^(?=.)/gm, `[${name}] `)));
     const c: Child = { name, path, port, token, proc, ready: listening(port, proc) };
     c.ready.catch((e) => console.error(`[${name}] server: ${e.message}`));
     children.set(name, c);
   }
-  for (const p of ws.projects) void start(p.name, p.path);
+  void (async () => {
+    for (const p of ws.projects) await reserve(p.name); // one by one: freePort could hand out a port twice
+    for (const p of ws.projects) void start(p.name, p.path);
+  })();
 
   // The request as the child expects it: its own host, origin and token.
   const headersFor = (c: Child, h: IncomingMessage["headers"]) => {
@@ -99,7 +114,7 @@ export function createWorkspaceServers(ws: Workspace) {
     // A project added to the workspace while the window is open.
     add(name: string, path: string) { if (!children.has(name)) void start(name, path); },
     // A project taken out of the workspace.
-    remove(name: string) { const c = children.get(name); if (c) { children.delete(name); c.proc.kill("SIGTERM"); } },
+    remove(name: string) { peers.delete(name); const c = children.get(name); if (c) { children.delete(name); c.proc.kill("SIGTERM"); } },
     has: (name: string) => children.has(name),
     stopAll() { for (const c of children.values()) c.proc.kill("SIGTERM"); },
   };

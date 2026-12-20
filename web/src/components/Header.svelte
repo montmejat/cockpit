@@ -8,6 +8,8 @@
   import { windowButtons, type WinButton } from "../lib/desktop";
   import { projects } from "../lib/projects.svelte";
   import { homeOf, openDiagram } from "../lib/state.svelte";
+  import Icon from "./ui/Icon.svelte";
+  import { startFix } from "./SelfFix.svelte";
 
   let { ontoggleterm }: { ontoggleterm: () => void } = $props();
   const bootPage = S.cockpit?.page ?? 0; // the build this page was loaded from
@@ -127,6 +129,8 @@
       <button title="End the review" onclick={() => api.post("api/review/stop", { back: false })}>✕</button>
     </span>
   {/if}
+  <!-- cockpit dev: draw around something wrong on the app, for the agent on cockpit's checkout to fix (SelfFix.svelte) -->
+  {#if S.cockpit && !S.cockpit.release}<button class="livepill" title="Something looks wrong? Draw around it and say why: an agent on cockpit's checkout fixes it, in a panel over this window  (Ctrl+Shift+M)" onclick={startFix}><Icon name="pen-line" size={12} />fix cockpit</button>{/if}
   <!-- a newer release of cockpit (src/update.ts): install it, then restart into it -->
   {#if up?.busy}<span class="livepill" title="Installing cockpit {up.latest ?? ''}"><span class="spin"></span>updating</span>
   {:else if up?.installed}
@@ -153,14 +157,14 @@
   <!-- the window's name: the workspace (all its projects), or the project; in the desktop app a
        menu to open another folder, a workspace or a recent project -->
   {#snippet title()}
-    {#if S.workspace}<svg class="tico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="2" width="5" height="5" rx="1" /><rect x="2" y="9" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /></svg>{/if}
+    {#if S.workspace}<Icon name="layout-grid" size={14} class="tico" />{/if}
     <h1>{S.workspace?.name ?? S.project}</h1>
     <!-- run from the checkout (desktop/dev.sh), not a release: say so, so the two windows never get mixed up -->
     {#if S.cockpit && !S.cockpit.release}<span class="devtag" title="cockpit {S.cockpit.version}: run from its checkout, so what's edited there is what runs (desktop/dev.sh)">dev</span>{/if}
   {/snippet}
   {#if win}
     <button class="projbtn" class:on={projOpen} title={S.workspace ? `Workspace ${S.workspace.name}: ${S.workspace.projects.map((p) => p.name).join(", ")}` : "Open another folder  (Ctrl+O)"} aria-expanded={projOpen} aria-haspopup="menu" onclick={toggleProj}>
-      {@render title()}<svg class="chev" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+      {@render title()}<Icon name="chevron-down" size={12} class="chev" />
     </button>
   {:else}<span class="projbtn static" title={S.workspace ? `Workspace ${S.workspace.name}: ${S.workspace.projects.map((p) => p.name).join(", ")}` : S.project}>{@render title()}</span>{/if}
   {#if projOpen}
@@ -170,22 +174,22 @@
           <div class="pmhead"><span>Workspace</span><span class="pmhint" title={S.workspace.dir + "/workspace.json"}>{tilde(S.workspace.dir)}</span></div>
           {#each S.workspace.projects as p (p.path)}
             <button class="pmrow" role="menuitem" title="{p.path}{p.summary ? '\n\n' + p.summary : ''}" onclick={() => showOnMap(p.name)}>
-              <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" /></svg>
+              <Icon name="folder" class="pmico" />
               <span class="pmtext"><span class="pmname">{p.name}</span><span class="pmsub">{tilde(p.path)}</span></span>
             </button>
           {/each}
           <button class="pmrow pmact" role="menuitem" onclick={addFolder}>
-            <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg><span class="pmname">Add Folder to Workspace…</span>
+            <Icon name="folder-plus" class="pmico" /><span class="pmname">Add Folder to Workspace…</span>
           </button>
         </div>
       {/if}
       <div class="pmsec">
         <button class="pmrow pmact" role="menuitem" onclick={() => openFolder()}>
-          <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z" /></svg>
+          <Icon name="folder" class="pmico" />
           <span class="pmname">Open Folder…</span><kbd>Ctrl+O</kbd>
         </button>
         <button class="pmrow pmact" role="menuitem" onclick={newWindow}>
-          <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5" /><path d="M2.5 6h11" /></svg>
+          <Icon name="app-window" class="pmico" />
           <span class="pmname">New Window</span><kbd>Ctrl+Shift+N</kbd>
         </button>
       </div>
@@ -193,7 +197,7 @@
         <div class="pmhead"><span>{S.workspace ? "Other workspaces" : "Workspaces"}</span></div>
         {#each others as w (w.dir)}
           <button class="pmrow" role="menuitem" title={w.projects.join("\n")} onclick={() => openFolder(w.dir)}>
-            <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="9" y="2.5" width="4.5" height="4.5" rx="1" /><rect x="2.5" y="9" width="4.5" height="4.5" rx="1" /><rect x="9" y="9" width="4.5" height="4.5" rx="1" /></svg>
+            <Icon name="layout-grid" class="pmico" />
             <span class="pmtext"><span class="pmname">{w.name}</span><span class="pmsub">{w.projects.map((p) => p.split("/").pop()).join(" · ")}</span></span>
           </button>
         {/each}
@@ -205,7 +209,7 @@
           </form>
         {:else}
           <button class="pmrow pmact" role="menuitem" onclick={() => (naming = true)} title={S.workspace ? "A new workspace with this one's projects" : `A new workspace with ${S.project} in it; add more projects to it from here`}>
-            <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" /></svg><span class="pmname">New Workspace…</span>
+            <Icon name="plus" class="pmico" /><span class="pmname">New Workspace…</span>
           </button>
         {/if}
       </div>
@@ -214,7 +218,7 @@
           <div class="pmhead"><span>Recent</span></div>
           {#each recents as r (r.path)}
             <button class="pmrow" role="menuitem" title={r.path} onclick={() => openFolder(r.path)}>
-              <svg class="pmico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3l2 1.5" /></svg>
+              <Icon name="clock" class="pmico" />
               <span class="pmtext"><span class="pmname">{r.name}</span><span class="pmsub">{tilde(r.path)}</span></span>
             </button>
           {/each}

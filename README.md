@@ -65,11 +65,19 @@ window; the project you leave keeps its server running, so switching back is ins
 On a screen faster than 60Hz where WebKit can't follow the display's refresh (NVIDIA), the stock
 WebKitGTK still draws at 60: `COCKPIT_WEBKIT_LIB=<dir of a patched libwebkitgtk-6.0> desktop/install.sh`
 makes the app-menu launcher use one (~/Projects/Forks/webkit-120hz). `COCKPIT_DEVTOOLS=1` adds
-Inspect Element to the right-click menu. Everything is bundled, so it works offline. The plan is to move the server to Rust piece
+Inspect Element to the right-click menu. On Ubuntu 24.04 and later, `install.sh` asks for sudo once
+to add an AppArmor profile for the app (`/etc/apparmor.d/cockpit`, the same one Ubuntu ships for
+Epiphany): without it WebKit's sandbox can't start and the window stays blank. Everything is bundled, so it works offline. The plan is to move the server to Rust piece
 by piece, and the UI later once it stops changing.
 
 Working on the page: `npm run dev:web` rebuilds it on every change; reload to see it (Ctrl+R or
-F5 in the desktop app).
+F5 in the desktop app). `?specimen` in the page's link shows every piece of the look on one page
+(tokens, icons, the shared pieces, every button style). `npm run shot:webkit -- <dir> --scale 1.25`
+takes a picture of the page in WebKitGTK on a screen of that scale (a headless GNOME Shell of its
+own: at 1.25 WebKit draws at 2x and GTK shrinks it, which only a real screen shows), and
+`npm run audit` measures every scene of `.cockpit/checks/scenes.mjs` at 1x and 1.25x: lines between
+screen pixels, blurry layers, fractional sizes. Both need `gnome-shell` and WebKitGTK 6; where
+WebKit's sandbox can't start (Ubuntu 24.04: the AppArmor profile covers the app, not these), run them with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`.
 
 ### Releases
 
@@ -169,8 +177,8 @@ images into a message.
   for you (!), or finished while you looked elsewhere (a dot). + starts another. Closing a tab keeps
   the conversation, and its agent working if it is. The clock opens the history: every session of
   the project, including ones started in a terminal, to search and reopen; hover one to delete it.
-  Split stacks a second set of tabs below; drag the handle between them to resize (double-click:
-  the same height).
+  A pane's split puts another conversation under it, in the same tab (as in a terminal like
+  Ghostty); drag the handle between them to resize (double-click: the same height).
 - **Several agents at once**: one that starts a turn while another works in your files gets its own
   copy of the project (a git worktree in cockpit's state folder, with your uncommitted work and what
   git ignores), so they don't write over each other. Its tab has a branch mark, and its changes wait

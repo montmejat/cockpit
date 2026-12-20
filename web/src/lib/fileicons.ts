@@ -1,6 +1,7 @@
 // File icons for the files tree: a small glyph per kind of file, in a color per family (the
 // colors are theme tokens, --fi-*, in app.css). A glyph is a short label ("TS", "{}") or one of a
-// few drawn shapes (a page, a gear, a lock, a picture, git's diamond).
+// few drawn shapes (a page, a gear, a lock, a picture, a git branch).
+import type { IconName } from "./icons";
 
 export type FileIcon = { label?: string; shape?: "doc" | "gear" | "lock" | "image" | "git"; color: string };
 
@@ -47,11 +48,7 @@ export function fileIcon(name: string): FileIcon {
   return (dot > 0 && BY_EXT[n.slice(dot + 1)]) || S("doc", "gray");
 }
 
-// The drawn shapes, on a 16×16 grid, stroked in the icon's color.
-export const SHAPES: Record<NonNullable<FileIcon["shape"]>, string> = {
-  doc: '<path d="M4 1.5h5.5L12.5 4.5v10h-8.5z" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/><path d="M6 7.5h4.5M6 10h4.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>',
-  gear: '<circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
-  lock: '<rect x="3.5" y="7" width="9" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.2"/>',
-  image: '<rect x="2" y="3" width="12" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="6" cy="6.5" r="1.2" fill="currentColor"/><path d="M3 12l3.5-3.5 2.5 2.5 1.5-1.5L13 12" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>',
-  git: '<path d="M8 1.6 14.4 8 8 14.4 1.6 8z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="8" cy="5.6" r="1.1" fill="currentColor"/><circle cx="8" cy="10.4" r="1.1" fill="currentColor"/><path d="M8 5.6v4.8" stroke="currentColor" stroke-width="1.1"/>',
+// The shapes, from the app's icon set (lib/icons.ts), drawn in the file's color.
+export const SHAPES: Record<NonNullable<FileIcon["shape"]>, IconName> = {
+  doc: "file-text", gear: "settings", lock: "lock", image: "image", git: "git-branch",
 };

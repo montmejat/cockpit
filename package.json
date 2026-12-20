@@ -13,7 +13,9 @@
     "guardrails": "tsx src/guardrails-cli.ts",
     "modules": "tsx src/modules.ts",
     "shot": "tsx src/shot.ts",
-    "test": "node --import tsx --test test/*.test.ts"
+    "shot:webkit": "tsx src/shot-webkit.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "audit": "tsx src/audit.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
@@ -54,6 +56,7 @@
     "codemirror": "^6.0.2",
     "cytoscape": "^3.35.0",
     "cytoscape-dagre": "^4.1.0",
+    "elkjs": "^0.12.2",
     "highlight.js": "^11.12.0",
     "node-pty": "^1.1.0",
     "protobufjs": "^8.8.1",

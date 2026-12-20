@@ -10,10 +10,32 @@
     { "id": "gated", "name": "Servers gated", "run": "node .cockpit/checks/gated.mjs", "timeout": 30 },
     { "id": "sync-calls", "name": "No new sync commands", "run": "node .cockpit/checks/sync-calls.mjs", "timeout": 30 },
     { "id": "pieces", "name": "Shared UI pieces", "run": "node .cockpit/checks/pieces.mjs", "timeout": 30 },
+    { "id": "icons", "name": "One icon set", "run": "node .cockpit/checks/icons.mjs", "timeout": 30 },
     { "id": "workspace", "name": "Workspace pages", "run": "node --import tsx .cockpit/checks/workspace.mjs", "timeout": 180 },
+    { "id": "look", "name": "Crisp at 1x and 1.25x", "run": "node .cockpit/checks/look.mjs", "timeout": 900 },
     { "id": "tests", "name": "Tests", "run": "out=$(npm test 2>&1); s=$?; echo \"$out\" | grep -E -A12 '^not ok' | head -60; echo \"$out\" | grep -E '^# (pass|fail)'; exit $s", "timeout": 120 }
   ],
   "rules": [
+    {
+      "id": "crisp-on-screen", "layer": "verification", "checks": ["look"], "since": "2026-12-06",
+      "rule": "Every scene of .cockpit/checks/scenes.mjs is measured in WebKitGTK on screens at 1x and 1.25x, the owner's two (npm run -s audit; the check runs it on a frozen sample, test/fixtures/look): no line between screen pixels at 1x, no fractional line width, no blurry layer, no text in a scaled or filtered layer, whole font sizes, no text cut off. Nothing may be off at either scale: a line that can't sit on the grid (one inside flowing content: rows, chips, outlines of boxes whose place depends on text) is drawn as a fill instead, a tint or a shadow; in CI the check runs in a headless GNOME Shell (.github/workflows/ci.yml). A new pane, panel or popover gets a scene",
+      "why": "lines, icons and text came out soft on the owner's screens and nothing measured it: shot:webkit drew 1.25 at 2x, so the scale used most was never looked at, and a look was judged by eye in one state at a time"
+    },
+    {
+      "id": "frame-on-grid", "layer": "design", "checks": ["look"], "since": "2026-12-06",
+      "rule": "The frame is laid out on the 4px grid: the header and the bars are multiples of 4 high (40, --bar-h 36) and draw their lines just outside their box (the ::after rule in app.css), not as borders; widths that come from the window or a drag go through onLine() (web/src/lib/crisp.ts, as Grip does). The page takes the screen's scale from the desktop app (screenScale()), never from devicePixelRatio",
+      "why": "at 1.25 WebKitGTK renders at 2x and GTK shrinks the picture, so a 1px line lands on a screen pixel only every 4 CSS px; every line of the frame fell between two and was drawn as two grey pixels. In-flow borders can't fix it: between two lines on the grid there'd be an odd height, and what's centred in it would sit on half pixels at 1x"
+    },
+    {
+      "id": "specimen", "layer": "static", "checks": ["pieces", "look"], "since": "2026-12-06",
+      "rule": "Every piece of components/ui is shown in its states on the specimen page (?specimen, components/Specimen.svelte), beside the tokens, the icon set at each size and every button style app.css defines; look at it in both themes after changing a shared piece or a token",
+      "why": "the look was only seen one panel at a time: 33 button styles had grown in app.css without anyone seeing them side by side"
+    },
+    {
+      "id": "one-icon-set", "layer": "static", "checks": ["icons"], "since": "2026-12-04",
+      "rule": "Every icon is a Lucide icon from web/src/lib/icons.ts, drawn by <Icon> (components/ui/Icon.svelte) or iconSvg(), at one line weight (1.25px at any size); no hand-drawn <svg> icons. Spinners are the .spin rule, turned by its gradient angle, never a rotated box",
+      "why": "the hand-drawn icons each had their own grid and weight: at 16px the 1px rings broke into grey bits and the set looked cheap; the spinner, a rotated 12px layer, came out lumpy in WebKitGTK"
+    },
     {
       "id": "server-gated", "layer": "design", "checks": ["gated", "tests"], "since": "2026-11-22",
       "rule": "Every route and WebSocket of the server goes through auth.check (src/auth.ts): servers are made only by gatedServer() (src/http.ts), which puts the gate before every request and upgrade",
@@ -56,8 +78,8 @@
     },
     {
       "id": "style-tokens", "layer": "static", "checks": ["style-tokens"], "since": "2026-11-22",
-      "rule": "Colours, corners, shadows, font sizes and control sizes come from the tokens in web/src/app.css :root (var(--r-m), var(--shadow-pop), var(--accent), var(--fs-s), var(--ctl)…), never raw values",
-      "why": "the page had drifted to 10 corner radii, 12 shadows, 8 off-scale font sizes and buttons of 18 to 26px; one-off values make panels look subtly unrelated"
+      "rule": "Colours, corners, shadows, font sizes, line heights and control sizes come from the tokens in web/src/app.css :root (var(--r-m), var(--shadow-pop), var(--accent), var(--fs-s), var(--lh-m), var(--ctl)…), never raw values; font sizes and line heights are whole pixels, lines 1px or 2px, no filter, backdrop or will-change; padding, margin and gap use the spacing scale (2 4 6 8 10 12 16 20 24 32…), the values still off it are counted in .cockpit/checks/style.mjs and may only go down",
+      "why": "the page had drifted to 10 corner radii, 12 shadows, 8 off-scale font sizes and buttons of 18 to 26px; one-off values make panels look subtly unrelated. Then three font tokens were fractional (10.5, 11.5, 12.5px), the body's 1.45 line height made every line 18.85px tall, 1.5px rings smeared at 1x and a saturate filter blurred headings: each soft on the owner's screen"
     },
     {
       "id": "ui-pieces", "layer": "static", "checks": ["pieces"], "since": "2026-11-22",
@@ -66,8 +88,8 @@
     },
     {
       "id": "look-before-done", "layer": "prose", "since": "2026-11-24",
-      "rule": "A change to how the page looks is looked at before it's called done: npm run -s shot -- . [--query file=…] [--key …] [--clip selector --zoom 3] takes a screenshot from its own server and headless Firefox; read the picture",
-      "why": "UI changes were committed after only a type check and a build; odd borders on the terminal tabs reached the owner. The desktop app is WebKitGTK, so Firefox shows most but not all of what the owner sees"
+      "rule": "A change to how the page looks is looked at before it's called done, in WebKitGTK at the owner's scales (1 and 1.25), in every state it shows up in (a review open, a hover, a busy spinner): npm run -s shot:webkit -- <project> --scale 1.25 [--dark] [--js \"…\" --wait ms]... renders it in the desktop app's engine on a screen of that scale (a headless GNOME Shell: at 1.25 WebKit draws at 2x and GTK shrinks it, which only a real screen shows); npm run -s audit lists what's off the pixel grid in every scene of .cockpit/checks/scenes.mjs (give a new pane or popover a scene there); npm run -s shot (headless Firefox, --clip --zoom) helps to zoom in. Read the picture",
+      "why": "UI changes were committed after only a type check and a build; odd borders on the terminal tabs reached the owner. Then icons that looked fine in Firefox and at 2x broke at 1x in WebKitGTK, and a change was called ready without opening the review mode it changed. shot:webkit drew 1.25 at 2x, so the scale the owner uses most was never looked at"
     },
     {
       "id": "quiet-settings", "layer": "prose", "since": "2026-11-22",

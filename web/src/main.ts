@@ -9,4 +9,8 @@ import { applyAccent } from "./lib/desktop";
 
 applyAccent();
 connectLive();
+// A file dropped where nothing takes it would replace the page with it (the desktop app also refuses
+// that navigation): files are only dropped where a handler takes them (the chat).
+addEventListener("dragover", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
+addEventListener("drop", (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
 mount(App, { target: document.getElementById("app")! });
