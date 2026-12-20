@@ -317,7 +317,7 @@
   // The projects still to describe: loaded, with code (a folder of configs has nothing for
   // .cockpit/), and no diagram yet. In a workspace, each in its own .cockpit/, and how they fit
   // together; the chat is the viewed project's (each project's server has its own).
-  // "Don't ask": projects the owner doesn't want described, by path, never offered again.
+  // "Don't ask again": projects the owner doesn't want described, by path, never offered again.
   let skipped = $state<string[]>((() => { try { return JSON.parse(store.get("cockpit-no-describe", "[]")); } catch { return []; } })());
   const todoP = $derived(projects.filter((p) => p.L.project && p.L.code && !p.L.diagrams.length && !skipped.includes(p.path)));
   const todo = $derived(todoP.map((p) => p.name));
@@ -412,7 +412,7 @@
       <div class="cempty">
         {#if fresh}<p class="muted" title={inWs && todo.length > 1 ? todo.join(", ") : undefined}>{!inWs ? "No description yet." : todo.length === 1 ? `${todo[0]} has no description yet.` : `${todo.length} projects have no description yet.`}</p>
           <div class="crow"><button onclick={describe}>{!inWs ? "Describe this project" : todo.length === 1 ? "Describe " + todo[0] : `Describe the ${todo.length} projects`}</button>
-            <button class="link" title="Stop asking to describe {todo.length === 1 && inWs ? todo[0] : 'these'}" onclick={skip}>Don't ask</button></div>{/if}
+            <button class="link" title="Stop asking to describe {todo.length === 1 && inWs ? todo[0] : 'these'}" onclick={skip}>Don't ask again</button></div>{/if}
       </div>
     {/each}
   </div>
