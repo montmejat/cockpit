@@ -960,6 +960,8 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 /* hidden, it takes no room (its gap too), so the count sits by the chevron; shown, it opens a place for itself */
 #side .tree .tcard:hover button.tcfold,#side .tree button.tcfold:focus-visible{opacity:1;width:var(--ctl-s);margin-left:0}
 @media (prefers-reduced-motion:reduce){#side .tree button.tcfold{transition:none}}
+/* a card's change count: small and quiet, it's a hint */
+#side .tree .tchead .gcount{font-size:var(--fs-2xs);line-height:var(--lh-s);font-weight:500;color:var(--muted);background:var(--tint);border-radius:var(--r-pill);padding:0 6px}
 
 /* The review under the branch line: one quiet line (the top bar's pill already says what it reviews
    and how big), not a card. Its files and discussions: a soft block like the work's, review-tinted. */

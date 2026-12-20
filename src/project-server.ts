@@ -276,7 +276,8 @@ async function recomputeNow() {
 }
 
 // One watcher per folder that holds project files (not ignored ones, so never target/), plus
-// git's HEAD, index and branches, and the folder where agent turns are recorded.
+// git's HEAD, index and branches, the folder where agent turns are recorded, and cockpit's own
+// page and code.
 const watchers = new Map<string, FSWatcher>();
 let debounce: NodeJS.Timeout | null = null;
 function changed(code = false) {
@@ -296,6 +297,10 @@ function syncWatchers() {
   want.set(join(gitDir, "refs"), () => changed());
   mkdirSync(turnsDir(name), { recursive: true });
   want.set(turnsDir(name), () => changed());
+  // cockpit itself: its page rebuilt, or its server code changed, so the page offers "reload page"
+  // or "restart cockpit" right away (freshness()), not at the next 20 s look
+  want.set(WEB, (f) => { if (f === "index.html") changed(); });
+  want.set(join(COCKPIT, "src"), (f) => { if (f.endsWith(".ts")) changed(); });
   for (const [d, w] of watchers) if (!want.has(d)) { w.close(); watchers.delete(d); }
   for (const [d, fn] of want) {
     if (watchers.has(d) || !existsSync(d)) continue;
