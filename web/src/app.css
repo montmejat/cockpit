@@ -461,13 +461,13 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .tree .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
-/* a workspace's project in the files tree (FileTree.svelte): a card, its name as the header on a tint */
+/* a workspace's project in the files tree (FileTree.svelte): its name as a header on a faint tint, its files on the panel's own background */
 .tree:has(.tcard){padding:8px 0 0}
-.tree .tcard{margin:0 8px 8px;border-radius:var(--r-l);background:var(--well);overflow:clip}
-.tree .tchead{position:relative;display:flex;align-items:center;gap:6px;padding:2px 10px;min-height:var(--ctl);background:color-mix(in oklab,var(--fg) 5%,var(--well))}
+.tree .tcard{margin:0 8px 8px;border-radius:var(--r-l);overflow:clip}
+.tree .tchead{position:relative;display:flex;align-items:center;gap:6px;padding:2px 10px;min-height:var(--ctl);border-radius:var(--r-l);background:var(--tint)}
 .tree button.tctoggle{flex:1;min-width:0;padding:0;border:0;border-radius:0;background:none;font:inherit;font-weight:600;line-height:var(--lh-m);color:var(--fg);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tree button.tctoggle::before{content:"";position:absolute;inset:0}
-.tree .tchead:hover{background:color-mix(in oklab,var(--fg) 8%,var(--well))}
+.tree .tchead:hover{background:var(--btn)}
 .tree .tcchev{flex:none;fill:none;stroke:var(--icon);stroke-width:1;transition:transform .16s;transform:rotate(-90deg)}.tree .tcard.open .tcchev{transform:none}
 .tree .tcbody{padding:4px 0}
 @media (prefers-reduced-motion:reduce){.tree .tcchev{transition:none}}
