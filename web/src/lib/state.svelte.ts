@@ -28,7 +28,7 @@ export interface Desktop {
   screenScale?(): Promise<number>; // the screen's scale (1.25 at 125%), not WebKit's devicePixelRatio (2 there) (not in apps built before it)
 
 }
-declare global { interface Window { INIT: Live & { terminals: TermMeta[] }; cockpitDesktop?: Desktop; cockpitScreenScale?: number } }
+declare global { interface Window { INIT: Live & { terminals: TermMeta[]; settings?: Record<string, string> }; cockpitDesktop?: Desktop; cockpitScreenScale?: number } }
 
 const boot = window.INIT;
 export const initialTerminals: TermMeta[] = boot.terminals ?? [];
@@ -69,9 +69,26 @@ export function connectLive() {
 
 // ---- small helpers -------------------------------------------------------
 
+// The page's settings: in localStorage, and on the server (src/page-settings.ts), since the desktop
+// app gives the page a new address (port) at every start, and so an empty localStorage. A value
+// in localStorage wins (it's this page's latest, or one a test set); else the server's.
+const kept: Record<string, string> = { ...(boot.settings ?? {}) };
+let unsent: Record<string, string> = {}, sendTimer: ReturnType<typeof setTimeout> | null = null;
+function sendSettings(keepalive = false) {
+  if (sendTimer) { clearTimeout(sendTimer); sendTimer = null; }
+  if (!Object.keys(unsent).length) return;
+  const body = JSON.stringify(unsent); unsent = {};
+  fetch("api/settings", { method: "POST", body, keepalive }).catch(() => {});
+}
+addEventListener("pagehide", () => sendSettings(true));
 export const store = {
-  get: (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
-  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} },
+  get: (k: string, d: string) => { try { return localStorage.getItem(k) ?? kept[k] ?? d; } catch { return kept[k] ?? d; } },
+  set: (k: string, v: string) => {
+    try { localStorage.setItem(k, v); } catch {}
+    if (kept[k] === v) return;
+    kept[k] = v; unsent[k] = v;
+    sendTimer ??= setTimeout(() => sendSettings(), 500);
+  },
 };
 export const plural = (n: number, w: string) => n + " " + w + (n === 1 ? "" : "s");
 export const nameOf = (d: { id: string } | undefined | null) => (d ? d.id.replace(/-/g, " ") : "");

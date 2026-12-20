@@ -27,6 +27,7 @@ import { createPrivate } from "./private.ts";
 import { createWorkspace, isWorkspace, listWorkspaces, loadWorkspace } from "./workspace.ts";
 import { createGit } from "./git.ts";
 import { createFindings } from "./findings.ts";
+import { loadSettings, saveSettings } from "./page-settings.ts";
 import { createAuth } from "./auth.ts";
 import { listPatch, type ListPatch } from "./listpatch.ts";
 import { detectLang } from "./indexer.ts";
@@ -322,7 +323,7 @@ watchUpdates(() => changed()); // a newer release of cockpit (update.ts)
 function page() {
   const file = join(WEB, "index.html");
   if (!existsSync(file)) return `<!doctype html><meta charset=utf-8><body style="font:14px monospace;padding:30px">The page isn't built yet: run <b>npm run build</b> in ${COCKPIT}.`;
-  const boot = { ...current, workspace: workspaceState(), root, terminals: terms.list(), desktop: desktopLook() }; // the workspace as it is now: a project was just added
+  const boot = { ...current, workspace: workspaceState(), root, terminals: terms.list(), desktop: desktopLook(), settings: loadSettings() }; // the workspace as it is now: a project was just added
   return readFileSync(file, "utf8")
     .replace("<title>cockpit</title>", `<title>${(wsDir ? `${name} · ${basename(wsDir)}` : name).replace(/[<&]/g, "")} · cockpit</title>`)
     .replace("<!--boot-->", `<script>window.INIT = ${JSON.stringify(boot).replace(/</g, "\\u003c")};</script>`);
@@ -459,6 +460,9 @@ const routes: Record<string, Handler> = {
   "POST /api/cockpit/update": post(() => installUpdate(() => changed())),
   "POST /api/review/stop": post(async ({ back }) => { findings.stop(); await review.stop(!!back); await recompute(); }),
   "POST /api/review/threads": post(async () => { await review.refreshThreads(); await recompute(); return review.threads().error ? { error: review.threads().error } : {}; }),
+
+  // the page's settings, kept across restarts (page-settings.ts)
+  "POST /api/settings": post((body) => { saveSettings(body); }),
 
   // what the agent finds in it (findings.ts): run, stop, dismiss one (`back`: undo the last)
   "POST /api/review/findings": post(async ({ stop }) => { if (stop) findings.stop(); else findings.start(); await recompute(); }),
