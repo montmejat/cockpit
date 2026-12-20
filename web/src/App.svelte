@@ -26,6 +26,15 @@
 
   let rightWidth = $state(savedWidth("cockpit-right-width", 390, 280));
   let term = $state<Terminal>();
+  // Focus rings only while you move with the Tab key: WebKit also draws them after a shortcut or a
+  // script moved the focus, so a button you never chose looked picked. The mouse puts them away.
+  $effect(() => {
+    const root = document.documentElement;
+    const kbd = (e: KeyboardEvent) => { if (e.key === "Tab") root.classList.add("kbd"); };
+    const mouse = () => root.classList.remove("kbd");
+    addEventListener("keydown", kbd, true); addEventListener("pointerdown", mouse, true);
+    return () => { removeEventListener("keydown", kbd, true); removeEventListener("pointerdown", mouse, true); };
+  });
   let palette: Palette;
 
   // Links can open a tab directly: ?tab=git, ?panel=features|tests, ?file=path[&line=n],

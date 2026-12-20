@@ -4,10 +4,16 @@
   // their git status. Folders with uncommitted changes, or holding the open file, open by themselves
   // until you open or close them; the agent's current files carry a dot. In a workspace, each
   // project is a root folder of its own (projects.svelte.ts), like VS Code's multi-root workspace.
-  import { C, cur, folders, openFile, rootKey, S, setFolder } from "../lib/state.svelte";
+  import { C, cur, folders, openFile, rootKey, S, setFolder, store } from "../lib/state.svelte";
   import { fileIcon, SHAPES } from "../lib/fileicons";
   import Icon from "./ui/Icon.svelte";
   import { many, projects, type Lite } from "../lib/projects.svelte";
+
+  // TRIAL, temporary: a few looks for a workspace's project names, switched above the tree, to
+  // pick one (then the others and the switch go).
+  const LOOKS = [["now", "As now"], ["wells", "Wells"], ["folder", "Folder"], ["pill", "Pill"]] as const;
+  let look = $state(store.get("cockpit-trial-tree", "now"));
+  const setLook = (l: string) => { look = l; store.set("cockpit-trial-tree", l); };
 
   const STEP = 12, PAD = 8; // indent per level, left padding
   // The indent guides of a row at depth d: one faint line per level, under its folder's chevron.
@@ -79,15 +85,37 @@
   {/each}
 {/snippet}
 
-<div class="tree">
+<div class="tree look-{look}">
   {#if many}
+    <div class="tswitch">Trial:{#each LOOKS as [k, label]}<button class:on={look === k} onclick={() => setLook(k)}>{label}</button>{/each}</div>
     {#each trees as { p, tree } (p.name)}
       {@const open = folders[rootKey(p.prefix)] ?? true}
-      <button class="trow folder troot" class:changed={p.L.status.length > 0} onclick={() => setFolder(rootKey(p.prefix), !open)} title={p.path}>
-        <span class="tlead"><Icon name="chevron-right" class={open ? "chev open" : "chev"} /></span>
-        <span class="tname">{p.name}</span>
-      </button>
-      {#if open}{@render dir(tree, 1)}{/if}
+      {@const flip = () => setFolder(rootKey(p.prefix), !open)}
+      {#if look === "wells"}
+        <!-- like the Git tab: a section label, the files in a well under it -->
+        <button class="ghead troot2" onclick={flip} title={p.path} aria-expanded={open}>
+          <span class="glabel">{p.name}{#if p.L.status.length}<span class="gcount">{p.L.status.length}</span>{/if}</span>
+          <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
+        </button>
+        {#if open}<div class="gsec">{@render dir(tree, 0)}</div>{/if}
+      {:else if look === "folder"}
+        <!-- a folder like the others, its name in the usual case, a little bolder -->
+        <button class="trow folder troot3" class:changed={p.L.status.length > 0} style={rowStyle(0)} onclick={flip} title={p.path} aria-expanded={open}>
+          <span class="tlead"><Icon name="chevron-right" class={open ? "chev open" : "chev"} /></span>
+          <span class="tname">{p.name}</span>
+        </button>
+        {#if open}{@render dir(tree, 1)}{/if}
+      {:else if look === "pill"}
+        <!-- the name as a raised pill, like the panel tabs and the chat tabs -->
+        <div class="trootp"><button class="tpill" class:raised={open} onclick={flip} title={p.path} aria-expanded={open}>{p.name}<Icon name={open ? "chevron-down" : "chevron-right"} size={12} /></button></div>
+        {#if open}{@render dir(tree, 0)}{/if}
+      {:else}
+        <button class="trow folder troot" class:changed={p.L.status.length > 0} onclick={flip} title={p.path}>
+          <span class="tlead"><Icon name="chevron-right" class={open ? "chev open" : "chev"} /></span>
+          <span class="tname">{p.name}</span>
+        </button>
+        {#if open}{@render dir(tree, 1)}{/if}
+      {/if}
     {/each}
   {:else}{@render dir(trees[0].tree, 0)}{/if}
 </div>

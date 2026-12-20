@@ -57,6 +57,8 @@ button{font:inherit;font-size:var(--fs-m);font-weight:500;color:var(--fg);backgr
 /* a hover shows at once and fades as you leave, as the system's do */
 :where(button):hover{background:var(--btn-hover);transition-duration:0s}:where(button):active{background:color-mix(in oklab,var(--fg) 20%,transparent)}
 button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* only while moving with Tab (App.svelte puts .kbd on <html>) */
+html:not(.kbd) :focus-visible{outline:none}html:not(.kbd) .mrrow2:focus-visible{box-shadow:none}
 .muted{color:var(--muted)}.grow{flex:1}
 h4{margin:16px 0 6px;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}
 
@@ -459,6 +461,17 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .tree .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
+/* TRIAL (FileTree.svelte): looks for a workspace's project names */
+.tree .tswitch{display:flex;align-items:center;gap:8px;padding:4px 12px 8px;font-size:var(--fs-s);color:var(--muted)}
+.tree .tswitch button{border:0;background:none;padding:0;font:inherit;color:var(--muted)}.tree .tswitch button.on{color:var(--accent);font-weight:600}
+.look-wells button.troot2{width:100%;border:0;background:none;margin-top:4px;color:var(--muted)}
+.look-wells button.troot2 svg{fill:none;stroke:currentColor;stroke-width:1;opacity:0}.look-wells button.troot2:hover svg{opacity:1}
+.look-wells .gsec{padding:4px 0;margin-bottom:8px}
+.look-folder .troot3 .tname{font-weight:600}
+.look-pill .trootp{display:flex;padding:4px 8px}
+.look-pill button.tpill{display:inline-flex;align-items:center;gap:4px;height:var(--ctl-s);padding:0 8px;border:0;border-radius:var(--r-m);background:none;font:inherit;font-weight:500;color:var(--muted)}
+.look-pill button.tpill.raised{background:var(--card);color:var(--fg)}
+.look-pill button.tpill svg{fill:none;stroke:currentColor;stroke-width:1}
 .tree .troot{padding-left:8px;font-weight:600;font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}.tree .troot:first-child{margin-top:0}
 .tree .folder.changed .tname{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
 .tree .fl{font-family:var(--mono);font-weight:700;font-size:var(--fs-xs);letter-spacing:-.3px;line-height:16px}.tree .fl.long{font-size:var(--fs-2xs);letter-spacing:-.6px}
