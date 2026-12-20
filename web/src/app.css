@@ -464,9 +464,14 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 /* TRIAL (FileTree.svelte): looks for a workspace's project names */
 .tree .tswitch{display:flex;align-items:center;gap:8px;padding:4px 12px 8px;font-size:var(--fs-s);color:var(--muted)}
 .tree .tswitch button{border:0;background:none;padding:0;font:inherit;color:var(--muted)}.tree .tswitch button.on{color:var(--accent);font-weight:600}
-.look-wells button.troot2{width:100%;border:0;background:none;margin-top:4px;color:var(--muted)}
-.look-wells button.troot2 svg{fill:none;stroke:currentColor;stroke-width:1;opacity:0}.look-wells button.troot2:hover svg{opacity:1}
-.look-wells .gsec{padding:4px 0;margin-bottom:8px}
+.look-wells .tcard{margin:0 8px 8px;border-radius:var(--r-l);background:var(--well);overflow:clip}
+.look-wells button.tchead{display:flex;align-items:center;gap:6px;width:100%;padding:6px 10px;line-height:var(--lh-m);border:0;border-radius:0;font:inherit;font-weight:600;color:var(--fg);background:color-mix(in oklab,var(--fg) 5%,var(--well));text-align:left}
+.look-wells button.tchead:hover{background:color-mix(in oklab,var(--fg) 8%,var(--well))}
+.look-wells .tcard.open button.tchead{box-shadow:inset 0 -1px 0 var(--edge)}
+.look-wells .tctitle{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.look-wells .tcchev{flex:none;fill:none;stroke:var(--icon);stroke-width:1;transition:transform .16s;transform:rotate(-90deg)}.look-wells .tcard.open .tcchev{transform:none}
+.look-wells .tcbody{padding:4px 0}
+@media (prefers-reduced-motion:reduce){.look-wells .tcchev{transition:none}}
 .look-folder .troot3 .tname{font-weight:600}
 .look-pill .trootp{display:flex;padding:4px 8px}
 .look-pill button.tpill{display:inline-flex;align-items:center;gap:4px;height:var(--ctl-s);padding:0 8px;border:0;border-radius:var(--r-m);background:none;font:inherit;font-weight:500;color:var(--muted)}

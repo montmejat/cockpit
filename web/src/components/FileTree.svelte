@@ -7,6 +7,8 @@
   import { C, cur, folders, openFile, rootKey, S, setFolder, store } from "../lib/state.svelte";
   import { fileIcon, SHAPES } from "../lib/fileicons";
   import Icon from "./ui/Icon.svelte";
+  import { slide } from "svelte/transition";
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches; // no folding animation then
   import { many, projects, type Lite } from "../lib/projects.svelte";
 
   // TRIAL, temporary: a few looks for a workspace's project names, switched above the tree, to
@@ -92,12 +94,15 @@
       {@const open = folders[rootKey(p.prefix)] ?? true}
       {@const flip = () => setFolder(rootKey(p.prefix), !open)}
       {#if look === "wells"}
-        <!-- like the Git tab: a section label, the files in a well under it -->
-        <button class="ghead troot2" onclick={flip} title={p.path} aria-expanded={open}>
-          <span class="glabel">{p.name}{#if p.L.status.length}<span class="gcount">{p.L.status.length}</span>{/if}</span>
-          <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
-        </button>
-        {#if open}<div class="gsec">{@render dir(tree, 0)}</div>{/if}
+        <!-- a card per project: its name as the card's header, a line, its files folding under it -->
+        <div class="tcard" class:open>
+          <button class="tchead" onclick={flip} title={p.path} aria-expanded={open}>
+            <span class="tctitle">{p.name}</span>
+            {#if p.L.status.length}<span class="gcount" title="{p.L.status.length} uncommitted changes">{p.L.status.length}</span>{/if}
+            <Icon name="chevron-down" size={12} class="tcchev" />
+          </button>
+          {#if open}<div class="tcbody" transition:slide={{ duration: still ? 0 : 160 }}>{@render dir(tree, 0)}</div>{/if}
+        </div>
       {:else if look === "folder"}
         <!-- a folder like the others, its name in the usual case, a little bolder -->
         <button class="trow folder troot3" class:changed={p.L.status.length > 0} style={rowStyle(0)} onclick={flip} title={p.path} aria-expanded={open}>
