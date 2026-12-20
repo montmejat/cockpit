@@ -956,8 +956,10 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 @keyframes foldup{40%{transform:scaleY(.55)}}
 @media (prefers-reduced-motion:reduce){button.ftfold.folding svg{animation:none}}
 /* a project card's fold button: over the header's toggle, shown while the pointer is over its card */
-#side .tree button.tcfold{position:relative;z-index:1;opacity:0}
-#side .tree .tcard:hover button.tcfold,#side .tree button.tcfold:focus-visible{opacity:1}#side .tree .tcard:hover button.tcfold.done{opacity:.35}
+#side .tree button.tcfold{position:relative;z-index:1;opacity:0;width:0;margin-left:-6px;overflow:hidden;transition:opacity .12s,width .12s,margin-left .12s}
+/* hidden, it takes no room (its gap too), so the count sits by the chevron; shown, it opens a place for itself */
+#side .tree .tcard:hover button.tcfold,#side .tree button.tcfold:focus-visible{opacity:1;width:var(--ctl-s);margin-left:0}#side .tree .tcard:hover button.tcfold.done{opacity:.35}
+@media (prefers-reduced-motion:reduce){#side .tree button.tcfold{transition:none}}
 
 /* The review under the branch line: one quiet line (the top bar's pill already says what it reviews
    and how big), not a card. Its files and discussions: a soft block like the work's, review-tinted. */
