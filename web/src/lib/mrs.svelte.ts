@@ -1,8 +1,11 @@
 // The open merge requests of a project (src/mrs.ts, GET api/mrs), shared by the git panel's list
 // and the Merge requests tab, and your order for them (kept per project in the page's storage).
 // Asked for when first shown, then every two minutes while one of them is on screen.
+// The tab's grouping too, for the whole workspace: by project, or by the topics an agent made
+// (POST api/mrs/topics, src/mrtopics.ts), kept with when they were made until you regroup.
 import { api } from "./code";
-import { store } from "./state.svelte";
+import { S, store } from "./state.svelte";
+import { topicsOf, type Topics } from "./mrgroups";
 import type { Tracker } from "./types";
 
 export interface Mrs { t: Tracker | null; loading: boolean; order: string[] }
@@ -36,4 +39,32 @@ export function setOrder(base: string, project: string, order: string[]) {
   const x = mrsOf(base, project);
   x.order = order;
   store.set(key(project), JSON.stringify(order));
+}
+
+// ---- the tab's grouping ------------------------------------------------------------------------
+const TOPICS = "cockpit-mr-topics-" + (S.workspace?.name ?? S.project), GROUP = "cockpit-mr-group", FOLDED = "cockpit-mr-folded";
+const folded0 = (() => { try { const v = JSON.parse(store.get(FOLDED, "[]")); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } })();
+export const grouping = $state({
+  by: (store.get(GROUP, "project") === "topic" ? "topic" : "project") as "project" | "topic",
+  topics: topicsOf(store.get(TOPICS, "")),
+  busy: false, error: "",
+  folded: folded0 as string[], // the sections folded: "p:<project>" or "t:<topic>"
+});
+export function groupBy(by: "project" | "topic") { grouping.by = by; store.set(GROUP, by); }
+export function fold(id: string, folded: boolean) {
+  grouping.folded = folded ? [...grouping.folded.filter((x) => x !== id), id] : grouping.folded.filter((x) => x !== id);
+  store.set(FOLDED, JSON.stringify(grouping.folded));
+}
+// One agent call: the MRs (as mrgroups.ts forTopics gives them) grouped by topic. Asked of the
+// page's own server; it gets the other projects' MRs from the page.
+export async function regroup(mrs: unknown[]) {
+  if (grouping.busy) return;
+  grouping.busy = true; grouping.error = "";
+  try {
+    const r = await api.post<{ topics?: Topics["topics"]; error?: string }>("api/mrs/topics", { mrs });
+    if (r.error || !r.topics) throw new Error(r.error ?? "no answer");
+    grouping.topics = { at: Date.now(), topics: r.topics };
+    store.set(TOPICS, JSON.stringify(grouping.topics));
+  } catch (e) { grouping.error = "grouping by topic failed: " + String((e as Error)?.message ?? e); }
+  finally { grouping.busy = false; }
 }

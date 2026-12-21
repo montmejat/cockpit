@@ -9,7 +9,7 @@
   import IconButton from "./ui/IconButton.svelte";
   import ProjectPick from "./ui/ProjectPick.svelte";
   import Tab from "./ui/Tab.svelte";
-  import { collapseAll, folders, M, rootKey, S, store, ui, type Side } from "../lib/state.svelte";
+  import { collapseAll, folders, M, pickGit, rootKey, S, store, ui, type Side } from "../lib/state.svelte";
   import { many, projects } from "../lib/projects.svelte";
   import type { IconName } from "../lib/icons";
 
@@ -36,9 +36,7 @@
     { id: "project", word: "Project", label: "Project: features, tests, guardrails", icon: "clipboard-list" },
   ];
   // In a workspace, one project's git at a time, picked from its name (remembered).
-  let gitProj = $state(store.get("cockpit-git-project", ""));
-  const gitP = $derived(projects.find((x) => x.name === gitProj) ?? projects.find((x) => x.here) ?? projects[0]);
-  const pickGit = (name: string) => { gitProj = name; store.set("cockpit-git-project", name); };
+  const gitP = $derived(projects.find((x) => x.name === ui.gitProject) ?? projects.find((x) => x.here) ?? projects[0]);
   const badge = (id: Side) => (id === "git" ? projects.reduce((n, x) => n + x.L.status.length, 0) : id === "project" ? wrong : 0);
 </script>
 

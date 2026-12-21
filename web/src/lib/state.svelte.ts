@@ -238,7 +238,11 @@ export function askAboutThread(th: Thread, r: Review | null, project?: string) {
 type Insp = "about" | "features" | "tests" | "problems" | "private" | null;
 export type Side = "files" | "git" | "project";
 const saved = (): Tab[] => {
-  try { return (JSON.parse(store.get("cockpit-tabs-" + S.project, "[]")) as Tab[]).filter((t) => t && (t.kind === "file" || t.kind === "commit" || t.kind === "diff" || t.kind === "guardrails" || t.kind === "mrs")); } catch { return []; }
+  try {
+    const tabs = (JSON.parse(store.get("cockpit-tabs-" + S.project, "[]")) as Tab[]).filter((t) => t && (t.kind === "file" || t.kind === "commit" || t.kind === "diff" || t.kind === "guardrails" || t.kind === "mrs"));
+    // one merge requests tab, the whole workspace's (an older one named a project)
+    return tabs.map((t) => (t.kind === "mrs" ? { kind: "mrs" } as Tab : t)).filter((t, i, all) => t.kind !== "mrs" || all.findIndex((x) => x.kind === "mrs") === i);
+  } catch { return []; }
 };
 const sideTab = store.get("cockpit-tab", "files");
 
@@ -253,7 +257,10 @@ export const ui = $state({
   chatMid: store.get("cockpit-chat-mid", "0") === "1", // the chat in the middle, the tabs (code, map) on the side in its place
   zooming: false, // a zoom animation is running
   help: store.get("cockpit-help", "0") === "1", // F1: show the how-to hints (legend, breadcrumb, details)
+  gitProject: store.get("cockpit-git-project", ""), // in a workspace, the project whose git the git panel shows (Sidebar.svelte)
 });
+// The git panel on a project's git: picked there, or where a review was just started (MrTab.svelte).
+export function pickGit(name: string) { ui.gitProject = name; store.set("cockpit-git-project", name); }
 export function toggleHelp() { ui.help = !ui.help; store.set("cockpit-help", ui.help ? "1" : "0"); }
 ui.active = Math.min(ui.active, ui.tabs.length - 1);
 
@@ -268,7 +275,7 @@ export function saveTabs() {
 const sameTab = (a: Tab, b: Tab) => a.kind === b.kind && (a.kind === "file" ? a.path === (b as any).path : a.kind === "commit" ? a.sha === (b as any).sha && a.project === (b as any).project
   : a.kind === "diff" ? a.path === (b as any).path && a.staged === (b as any).staged : a.kind === "copy" ? a.path === (b as any).path && a.id === (b as any).id : true);
 // A tab's key and label, for the tab bar and the address.
-export const tabKey = (t: Tab) => (t.kind === "map" ? "map" : t.kind === "guardrails" ? "guardrails" : t.kind === "mrs" ? "mrs:" + (t.project ?? "") : t.kind === "file" ? "f:" + t.path : t.kind === "copy" ? "y:" + t.id + t.path : t.kind === "commit" ? "c:" + (t.project ? t.project + ":" : "") + t.sha : (t.staged ? "s:" : "d:") + t.path);
+export const tabKey = (t: Tab) => (t.kind === "map" ? "map" : t.kind === "guardrails" ? "guardrails" : t.kind === "mrs" ? "mrs" : t.kind === "file" ? "f:" + t.path : t.kind === "copy" ? "y:" + t.id + t.path : t.kind === "commit" ? "c:" + (t.project ? t.project + ":" : "") + t.sha : (t.staged ? "s:" : "d:") + t.path);
 // Open (or focus) a tab next to the current one. Old file tabs make room past 14.
 export function openTab(spec: Tab) {
   ui.home = false;
@@ -287,7 +294,8 @@ export const openFile = (path: string, line?: number, end?: number) => openTab({
 // `project`: a commit of another project of the workspace (projects.svelte.ts).
 export const openCommit = (sha: string, project?: string) => openTab({ kind: "commit", sha, ...(project ? { project } : {}) });
 export const openGuardrails = () => openTab({ kind: "guardrails" });
-export const openMrs = (project?: string) => openTab({ kind: "mrs", ...(project ? { project } : {}) });
+// the merge requests of every project of the workspace (MrTab.svelte)
+export const openMrs = () => openTab({ kind: "mrs" });
 // The keyboard into the open file's editor. The file may still be loading, or no editor be there
 // yet: it takes the focus when it shows that file (FileEditor.svelte).
 export const editorFocus = { path: null as string | null };

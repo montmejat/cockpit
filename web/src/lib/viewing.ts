@@ -5,7 +5,7 @@
 // the last message (Chat.svelte).
 
 import { byId, cur, looking, mp, ui } from "./state.svelte";
-import { projectNamed, projects, split } from "./projects.svelte";
+import { here, many, projectNamed, projects, split } from "./projects.svelte";
 
 export type Viewing = { key: string; label: string; text: string };
 
@@ -63,8 +63,8 @@ function viewingTab(): Viewing | null {
   }
   if (t.kind === "guardrails") return { key: "g", label: "guardrails", text: `${INTRO}cockpit's guardrails page (.cockpit/guardrails.json).` };
   if (t.kind === "mrs") {
-    const p = projectNamed(t.project);
-    return { key: `m:${p.name}`, label: "merge requests", text: `${INTRO}The open merge requests of project ${p.name} (${p.path}): stacks, where each stands, the order its owner set (glab or gh can tell you more).` };
+    const where = many ? `of every project of the workspace (${projects.map((p) => `${p.name}: ${p.path}`).join(", ")})` : `of project ${here.name} (${here.path})`;
+    return { key: "mrs", label: "merge requests", text: `${INTRO}The open merge requests ${where}: stacks, where each stands, the order its owner set (glab or gh can tell you more).` };
   }
   // the map: the diagram shown, and the box picked or zoomed into
   const d = byId(t.id);

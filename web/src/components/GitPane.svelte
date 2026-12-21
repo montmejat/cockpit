@@ -18,7 +18,7 @@
   import { askAboutThread, cur, openCommit, openDiff, openFile, openMrs, store } from "../lib/state.svelte";
   import Tab from "./ui/Tab.svelte";
   import Icon from "./ui/Icon.svelte";
-  import MrList from "./MrList.svelte";
+  import MrPick from "./MrPick.svelte";
   import FindingList from "./FindingList.svelte";
   import { here, type Project } from "../lib/projects.svelte";
   import type { BranchMr, Commit, MergeRequest, Thread } from "../lib/types";
@@ -45,7 +45,7 @@
 
   // ---- review mode: this branch, or a merge request picked from the open ones ----
   let picking = $state(false), busy = $state(""), err = $state(""), note = $state("");
-  // the open MRs to pick from: MrList.svelte, compact (the same list as the Merge requests tab)
+  // the open MRs to pick from: MrPick.svelte, this project's (the Merge requests tab has every project's)
   function openPicker() { picking = !picking; err = ""; }
   // The server answers before its new state reaches the page: the busy line stays until the review
   // has started or ended here too (or 4 s), so the card doesn't blink out in between.
@@ -300,7 +300,7 @@
     {#if remoteErr}<div class="gperr gremerr">{remoteErr}<button class="gicon" onclick={() => (remoteErr = "")} title="Dismiss" aria-label="Dismiss">×</button></div>{/if}
     {#if picking && !R}
       <div class="gpick">
-        <MrList {p} compact onpick={(m) => { if (!busy) startMr(m); }} onall={() => { picking = false; openMrs(p.here ? undefined : p.name); }} />
+        <MrPick {p} onpick={(m) => { if (!busy) startMr(m); }} onall={() => { picking = false; openMrs(); }} />
       </div>
     {/if}
     {#if prMr}{@const pm = prMr}

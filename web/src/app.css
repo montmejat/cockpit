@@ -461,16 +461,17 @@ header .mlink:hover,header .mlink.on{color:var(--fg);border-bottom-color:var(--a
 .tree .tname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .gviews .gcount{margin-left:2px;color:var(--accent)}
 /* a project's root folder, in a workspace: its name in small caps, like VS Code */
-/* a workspace's project in the files tree (FileTree.svelte): its name as a header on a faint tint, its files on the panel's own background */
+/* a workspace's project in the files tree (FileTree.svelte): its name as a header on a faint tint, its files on the panel's own background.
+   The merge requests tab's sections (MrList.svelte) are the same cards */
 .tree:has(.tcard){padding:8px 0 0}
 .tree .tcard{margin:0 8px 8px;border-radius:var(--r-l);overflow:clip}
-.tree .tchead{position:relative;display:flex;align-items:center;gap:6px;padding:2px 10px;min-height:var(--ctl);border-radius:var(--r-l);background:var(--tint)}
-.tree button.tctoggle{flex:1;min-width:0;padding:0;border:0;border-radius:0;background:none;font:inherit;font-weight:600;line-height:var(--lh-m);color:var(--fg);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tree button.tctoggle::before{content:"";position:absolute;inset:0}
-.tree .tchead:hover{background:var(--btn)}
-.tree .tcchev{flex:none;fill:none;stroke:var(--icon);stroke-width:1;transition:transform .16s;transform:rotate(-90deg)}.tree .tcard.open .tcchev{transform:none}
+:is(.tree,.mrs) .tchead{position:relative;display:flex;align-items:center;gap:6px;padding:2px 10px;min-height:var(--ctl);border-radius:var(--r-l);background:var(--tint)}
+:is(.tree,.mrs) button.tctoggle{flex:1;min-width:0;padding:0;border:0;border-radius:0;background:none;font:inherit;font-weight:600;line-height:var(--lh-m);color:var(--fg);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:is(.tree,.mrs) button.tctoggle::before{content:"";position:absolute;inset:0}
+:is(.tree,.mrs) .tchead:hover{background:var(--btn)}
+:is(.tree,.mrs) .tcchev{flex:none;fill:none;stroke:var(--icon);stroke-width:1;transition:transform .16s;transform:rotate(-90deg)}:is(.tree,.mrs) .tcard.open .tcchev{transform:none}
 .tree .tcbody{padding:4px 0}
-@media (prefers-reduced-motion:reduce){.tree .tcchev{transition:none}}
+@media (prefers-reduced-motion:reduce){:is(.tree,.mrs) .tcchev{transition:none}}
 .tree .folder.changed .tname{color:color-mix(in oklab,var(--warn) 70%,var(--fg))}
 .tree .fl{font-family:var(--mono);font-weight:700;font-size:var(--fs-xs);letter-spacing:-.3px;line-height:16px}.tree .fl.long{font-size:var(--fs-2xs);letter-spacing:-.6px}
 .tree .agentdot{color:var(--hot);font-size:var(--fs-s)}
@@ -977,7 +978,7 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 #side .grev .gsec{background:none;border:0;margin:0;padding:0}
 .grev .ghead{padding:0 6px;margin-top:4px}
 
-/* The merge requests (MrList.svelte): a stack from its base down, indented; each row says where
+/* The merge requests (MrList.svelte, MrRows.svelte): a stack from its base down, indented; each row says where
    the MR stands in one word, coloured only when it's ready (green) or stuck (red). Full in its tab,
    one line each in the git panel's picker. */
 .mrtab{min-width:0;padding:18px 28px 40px;overflow-y:auto}.mrtab .mrs{max-width:1180px;margin:0 auto}
@@ -988,6 +989,15 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 .mrat{font-size:var(--fs-s)}
 .mrlist2{display:flex;flex-direction:column;gap:1px;border-radius:var(--r-l);background:color-mix(in oklab,var(--well) 55%,transparent);padding:4px;outline:0}
 .mrs{container-type:inline-size}
+/* a section (by project, or by topic): the Files tab's card, its rows on the page's own background */
+.mrs .tcard{margin:0 0 12px;border-radius:var(--r-l)}
+.mrs .tchead .gcount{font-size:var(--fs-2xs);line-height:var(--lh-s);font-weight:500;color:var(--muted);background:var(--tint);border-radius:var(--r-pill);padding:0 6px}
+.mrs .tcbody .mrlist2{background:none;padding:4px 0 0}
+.mrs .tcbody>.gempty{padding:8px 10px}
+/* under the header: when the topics were made, Regroup; or what went wrong */
+.mrnote{margin:-4px 0 10px;font-size:var(--fs-s);color:var(--muted)}.mrnote.err{color:var(--bad)}
+.mrnote button.link{color:var(--muted);text-decoration:underline;text-underline-offset:2px}.mrnote button.link:hover{color:var(--fg)}.mrnote button.link:disabled{text-decoration:none;cursor:default}
+.mrfilter .seg .spin{margin-right:6px}
 .mrrow2{position:relative;display:grid;grid-template-columns:12px minmax(0,1fr) 112px 8px 116px 34px 84px 58px 48px;align-items:center;gap:8px;min-height:32px;padding:0 6px;border-radius:var(--r-m);cursor:default;outline:0;transition:background-color .15s,transform .16s cubic-bezier(.2,.8,.3,1)}
 .mrrow2:hover{background:var(--btn);transition-duration:0s}.mrrow2:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
 .mrrow2.on{background:color-mix(in oklab,var(--rev) 10%,transparent)}
@@ -995,7 +1005,7 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 /* dragging: the MR (and its stack) lifted over the others, which slide aside; nothing selects or hovers meanwhile */
 .mrlist2.dragging{user-select:none;cursor:grabbing}.mrlist2.dragging .mrrow2{cursor:grabbing}.mrlist2.dragging .mrrow2:hover:not(.lifted){background:none}.mrlist2.dragging .mracts{opacity:0}
 .mrrow2.lifted{z-index:2;background:var(--card);box-shadow:var(--shadow-pop)}.mrrow2.still{transition:none}
-.mrgrip{display:grid;place-items:center;color:var(--muted);opacity:0}.mrs:not(.compact) .mrrow2{cursor:grab}.mrrow2:hover .mrgrip{opacity:.7}
+.mrgrip{display:grid;place-items:center;color:var(--muted);opacity:0}.mrs:not(.compact) .mrrow2:not(.fixed){cursor:grab}.mrrow2:hover .mrgrip{opacity:.7}
 .mrgrip svg{fill:currentColor;stroke:none}
 .mrmain{display:flex;align-items:center;gap:6px;min-width:0;padding-left:calc(var(--depth) * 14px)}
 .mrel{flex:none;width:9px;height:9px;margin:-6px 1px 0 -2px;border-left:1px solid var(--edge);border-bottom:1px solid var(--edge);border-bottom-left-radius:var(--r-xs)}
@@ -1004,6 +1014,8 @@ button.ftfold.folding svg{animation:foldup .22s cubic-bezier(.2,.8,.3,1)}
 .mrneed{flex:none;font-size:var(--fs-xs);padding:0 6px;border-radius:var(--r-pill);line-height:var(--lh-s)}
 .mrneed.review{color:var(--rev);background:color-mix(in oklab,var(--rev) 13%,transparent)}
 .mrneed.yours{color:var(--muted);background:var(--btn)}
+/* the MR's project, in a section of several projects' (by topic): quiet, neutral */
+.mrneed.proj{color:var(--muted);background:var(--tint)}
 .mrstate{justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-s);color:var(--muted)}
 .mrstate.ok{color:var(--ok)}.mrstate.bad{color:var(--bad)}
 .mrci{width:8px;height:8px;border-radius:50%}.mrci.pass{background:var(--ok)}.mrci.fail{background:var(--bad)}.mrci.running{background:var(--warn);animation:breathe 1.6s ease-in-out infinite}

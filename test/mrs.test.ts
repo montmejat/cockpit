@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { fromGithub, fromGitlab, remotePath } from "../src/mrs.ts";
 import { aside, blocks, landing, moved, slot, need, rows, standing, stepped } from "../web/src/lib/mrstack.ts";
 import type { TrackedMr } from "../web/src/lib/types.ts";
+import { topicMrsOf, topicsFrom, topicsPrompt } from "../src/mrtopics.ts";
+import { byTopic, forTopics, mrKey, topicsOf } from "../web/src/lib/mrgroups.ts";
 
 const mr = (id: number, source: string, target: string, x: Partial<TrackedMr> = {}): TrackedMr => ({
   id, ref: "!" + id, title: "mr " + id, source, target, author: "ann", url: "", draft: false, fork: false,
@@ -104,4 +106,42 @@ test("blocks: siblings with what's stacked on them; landing and aside while drag
   assert.equal(slot([60, 20, 30], 1, 0), -60);
   assert.equal(slot([60, 20, 30], 1, 2), 30);
   assert.equal(slot([60, 20, 30], 1, 1), 0);
+});
+
+// ---- the workspace's MRs by topic (src/mrtopics.ts, web/src/lib/mrgroups.ts) ----
+
+test("topicsFrom: each MR in one topic; made-up and repeated refs dropped, forgotten ones to Other, Other last", () => {
+  const keys = ["a!1", "a!2", "b!1", "b!7"];
+  const t = topicsFrom({ topics: [
+    { name: "Other", refs: ["a!2"] },
+    { name: " Gripper ", refs: ["a!1", "b!1", "zz!9"] },
+    { name: "gripper", refs: ["a!1"] }, // the same topic again, the same MR again
+    { name: "Empty", refs: ["nope"] },
+  ] }, keys);
+  assert.deepEqual(t, [{ name: "Gripper", refs: ["a!1", "b!1"] }, { name: "Other", refs: ["a!2", "b!7"] }]);
+  assert.deepEqual(topicsFrom(null, ["a!1"]), [{ name: "Other", refs: ["a!1"] }]);
+  assert.deepEqual(topicsFrom({ topics: [{ name: "", refs: ["a!1"] }] }, ["a!1"]), [{ name: "Other", refs: ["a!1"] }]);
+});
+
+test("topicsPrompt / topicMrsOf: the MRs the page sends, checked, each on a line with its key", () => {
+  assert.throws(() => topicMrsOf({}), /expected/);
+  const mrs = topicMrsOf({ mrs: [{ key: "a!1", project: "a", title: "Add gripper", source: "feat/grip", target: "main", labels: ["hw", 3], draft: 1 }, { title: "no key" }] });
+  assert.deepEqual(mrs, [{ key: "a!1", project: "a", title: "Add gripper", source: "feat/grip", target: "main", labels: ["hw"], draft: true }]);
+  assert.match(topicsPrompt(mrs), /^- a!1 \[a\] Add gripper {2}\(feat\/grip → main\) {2}labels: hw {2}draft$/m);
+});
+
+test("byTopic: sections in the topics' order, an MR opened since in Other, closed ones gone", () => {
+  const items = [{ k: "a!1" }, { k: "a!3" }, { k: "b!1" }, { k: "b!2" }];
+  const s = byTopic([{ name: "CI", refs: ["b!1", "a!9"] }, { name: "Other", refs: ["b!2"] }, { name: "Gone", refs: ["c!1"] }, { name: "Grip", refs: ["a!1"] }], items, (x) => x.k);
+  assert.deepEqual(s.map((x) => [x.name, x.items.map((i) => i.k)]), [["CI", ["b!1"]], ["Grip", ["a!1"]], ["Other", ["a!3", "b!2"]]]);
+  assert.deepEqual(byTopic([], items.slice(0, 1), (x) => x.k).map((x) => x.name), ["Other"]);
+});
+
+test("mrKey / forTopics / topicsOf: an MR known by project and ref; a saved grouping read back, or nothing", () => {
+  const m = mr(4, "feat", "main", { labels: ["x"] });
+  assert.equal(mrKey("limb", m), "limb!4");
+  assert.deepEqual(forTopics("limb", m), { key: "limb!4", project: "limb", title: "mr 4", source: "feat", target: "main", labels: ["x"], draft: false });
+  assert.deepEqual(topicsOf(JSON.stringify({ at: 5, topics: [{ name: "A", refs: ["a!1", 2] }, { bad: 1 }] })), { at: 5, topics: [{ name: "A", refs: ["a!1"] }] });
+  assert.equal(topicsOf("not json"), null);
+  assert.equal(topicsOf(JSON.stringify({ topics: [] })), null);
 });

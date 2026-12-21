@@ -109,7 +109,7 @@ export type Tab =
   | { kind: "diff"; path: string; staged: boolean }
   | { kind: "copy"; id: string; path: string } // a file an agent changed in its own copy of the project
   | { kind: "guardrails" }
-  | { kind: "mrs"; project?: string } // the open merge requests (MrList.svelte); project: another of the workspace's
+  | { kind: "mrs" } // the open merge requests of every project of the workspace (MrTab.svelte)
 
 export interface Hunk { at: number; added: number; removed: string[] }
 export interface Commit { hash: string; parents: string[]; sha: string; subject: string; author: string; date: string; refs: string[] }

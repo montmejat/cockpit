@@ -158,6 +158,11 @@ have them.
   `k` show the next or previous one in the code, Enter goes into it, `x` dismisses, `u` undoes,
   `F` has the agent fix it, `a` asks about it; in the editor `]f` / `[f` and Space `x`. Nothing is
   posted to the merge request. Kept in `findings.json` in the state dir (src/findings.ts).
+- **Merge requests** (tab, from the review picker's "Open all in a tab", or `?tab=mrs`): the open
+  merge requests of every project of the workspace, each stack from its base down, where each
+  stands, filtered to the ones waiting on your review or yours. In sections by project, or "By
+  topic": an agent groups them by feature or area on a click (one call; Regroup asks again, MRs
+  opened since wait in "Other"). Drag a row to set your own order within its project.
 - **Terminals** (Ctrl+`): real shells in the project. The agent can read them. Ctrl+K asks for a
   command in words and puts it on the prompt, never runs it.
 - **Chat**: an agent cockpit runs itself (below).

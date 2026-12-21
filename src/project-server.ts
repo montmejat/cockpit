@@ -23,6 +23,7 @@ import { createTerminals } from "./term.ts";
 import { createAsk } from "./ask.ts";
 import { createReview, threadsText } from "./review.ts";
 import { createTracker } from "./mrs.ts";
+import { groupMrs, topicMrsOf } from "./mrtopics.ts";
 import { createPrivate } from "./private.ts";
 import { createWorkspace, isWorkspace, listWorkspaces, loadWorkspace } from "./workspace.ts";
 import { createGit } from "./git.ts";
@@ -32,8 +33,8 @@ import { createAuth } from "./auth.ts";
 import { listPatch, type ListPatch } from "./listpatch.ts";
 import { detectLang } from "./indexer.ts";
 import { asset, events, gatedServer, json, post, q, WEB, wsEvents, type Handler, type Subscribe } from "./http.ts";
-import { search } from "./search.ts";
 import { muxSocket } from "./live-mux.ts";
+import { search } from "./search.ts";
 import { createLsp } from "./lsp.ts";
 import { itemsIn, testsOf } from "./tests-of.ts";
 import { createReviewState } from "./review-state.ts";
@@ -448,6 +449,8 @@ const routes: Record<string, Handler> = {
   // This project's review for a sibling's agent (reviewForAgent): never asks the siblings in turn.
   "GET /api/review/agent": async (_req, res) => { res.writeHead(200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" }).end(await ownReview()); },
   "GET /api/mrs": async (_req, res, url) => json(res, await tracker.get(q(url, "fresh") === "1")),
+  // the workspace's open MRs grouped by topic, by an agent (mrtopics.ts): the page sends them, from every project
+  "POST /api/mrs/topics": post((body) => groupMrs(topicMrsOf(body))),
   "GET /api/git/mr": async (_req, res, url) => { const h = await git.head(); json(res, h.branch ? await review.branchMr(h.branch + "@" + h.head, q(url, "fresh") === "1") : { mr: null }); },
   "GET /api/review/branches": async (_req, res) => json(res, await review.branches()),
   "POST /api/review/start": post(async (body) => { findings.stop(); const r = await review.start(body ?? {}); await recompute(); return r; }),
@@ -504,11 +507,11 @@ const server = gatedServer(auth, async (req, res, url) => {
   if (asset(req, res, url)) return;
   res.writeHead(404).end();
 }, (req, sock, head, url) => {
+  // All of the page's streams on one socket (live-mux.ts); a stream on its own path still works.
+  if (url.pathname === "/api/live") return wss.handleUpgrade(req, sock, head, (ws) => muxSocket(ws, (path) => streams[path] ? { local: streams[path]() } : null));
   const stream = streams[url.pathname];
   if (stream) return wss.handleUpgrade(req, sock, head, (ws) => wsEvents(ws, ...stream()));
   if (!["/api/term/ws", "/api/lsp"].includes(url.pathname)) { sock.destroy(); return; }
-  // All of the page's streams on one socket (live-mux.ts); a stream on its own path still works.
-  if (url.pathname === "/api/live") return wss.handleUpgrade(req, sock, head, (ws) => muxSocket(ws, (path) => streams[path] ? { local: streams[path]() } : null));
   wss.handleUpgrade(req, sock, head, (ws) => url.pathname === "/api/lsp" ? lsp.attach(ws, url.searchParams.get("lang") ?? "") : terms.attach(ws, url.searchParams.get("id") ?? ""));
 });
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { terms.closeAll(); chat.close(); findings.stop(); lsp.killAll(); process.exit(0); });
