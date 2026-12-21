@@ -26,10 +26,9 @@ export const readBody = (req: IncomingMessage) => new Promise<any>((ok, fail) =>
 });
 // A live stream: a first message, then each one `subscribe` hands over.
 export type Subscribe = (send: (e: unknown) => void) => () => void;
-// The same stream over a WebSocket, as the page takes them (web/src/lib/live.ts): a browser keeps
-// at most 6 HTTP connections to one server and WebKitGTK counts every open event stream among
-// them, so a workspace of 5 projects (an event stream each, and the chat's) left no connection for
-// anything else: every request hung. WebSockets aren't counted.
+// The same stream over a WebSocket of its own. The page takes all of its streams on one socket
+// instead (live-mux.ts): WebKitGTK keeps at most 6 connections to a server, event streams and
+// WebSockets included, and a socket per stream used them all up.
 export function wsEvents(ws: WebSocket, first: unknown, subscribe: Subscribe) {
   const send = (e: unknown) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(e)); };
   send(first);

@@ -5,6 +5,7 @@
   //   Your order: drag a row (a stack moves as one; MRs on the same MR among themselves), or
   //   Alt+k / Alt+j on the focused row. j k move between rows, Enter reviews (arrows work too).
   //   Filters: all, the ones waiting on your review, yours. A filtered-out MR under a shown one stays, dimmed.
+  import { untrack } from "svelte";
   import { loadMrs, mrsOf, setOrder } from "../lib/mrs.svelte";
   import { ago, aside, bare, blocks, landing, moved, slot, need, rows as rowsOf, short, standing, stepped, type Row } from "../lib/mrstack";
   import type { Project } from "../lib/projects.svelte";
@@ -17,10 +18,16 @@
   const X = $derived(mrsOf(p.base, p.name));
   $effect(() => {
     const b = p.base, n = p.name;
-    loadMrs(b, n);
+    // untracked: loadMrs reads `loading`, which would make this effect run again each time a load
+    // ended, and load again: the list asked over and over, its spinner always on.
+    untrack(() => loadMrs(b, n));
     const t = setInterval(() => loadMrs(b, n, true), 120_000);
     return () => clearInterval(t);
   });
+  // "updated …" keeps up with the clock, not only with the next load
+  let now = $state(Date.now());
+  $effect(() => { const t = setInterval(() => (now = Date.now()), 30_000); return () => clearInterval(t); });
+  const updated = $derived(X.t ? (now - X.t.at < 60_000 ? "updated just now" : `updated ${ago(new Date(X.t.at).toISOString(), now)} ago`) : "");
   const me = $derived(X.t?.me ?? null), list = $derived(X.t?.list ?? []);
   type Filter = "all" | "review" | "yours";
   let filter = $state<Filter>("all");
@@ -119,7 +126,7 @@
         <Tab on={filter === "yours"} onselect={() => (filter = "yours")} title="Opened by you">Yours<span class="gcount">{counts.yours}</span></Tab>
       </div>
       <span class="grow"></span>
-      {#if X.t}<span class="muted mrat">updated {ago(new Date(X.t.at).toISOString())} ago</span>{/if}
+      {#if X.t}<span class="muted mrat">{updated}</span>{/if}
       <button class="gicon" class:busy={X.loading} disabled={X.loading} onclick={() => loadMrs(p.base, p.name, true)} title="Ask the forge again (it refreshes every two minutes on its own)" aria-label="Refresh">{#if X.loading}<span class="spin"></span>{:else}↻{/if}</button>
     </div>
   {/if}

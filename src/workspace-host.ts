@@ -9,7 +9,9 @@ import { randomBytes } from "node:crypto";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { createAuth } from "./auth.ts";
+import { WebSocketServer } from "ws";
 import { asset, gatedServer, post, type Handler } from "./http.ts";
+import { muxSocket } from "./live-mux.ts";
 import { outDir } from "./turns.ts";
 import { addToWorkspace, loadWorkspace, removeFromWorkspace } from "./workspace.ts";
 import { createWorkspaceServers } from "./workspace-servers.ts";
@@ -63,6 +65,7 @@ const routes: Record<string, Handler> = {
   }),
 };
 
+const wss = new WebSocketServer({ noServer: true });
 const server = gatedServer(auth, async (req, res, url) => {
   const h = routes[`${req.method} ${url.pathname}`];
   if (h) return await h(req, res, url);
@@ -76,6 +79,8 @@ const server = gatedServer(auth, async (req, res, url) => {
   if (await servers.http(req, res)) return;
   res.writeHead(404).end();
 }, (req, sock, head, url) => {
+  // The page's live streams, every project's, on one socket (live-mux.ts).
+  if (url.pathname === "/api/live") return wss.handleUpgrade(req, sock, head, (ws) => muxSocket(ws, (path) => servers.source(path)));
   if (!url.pathname.startsWith("/p/")) { sock.destroy(); return; }
   void servers.upgrade(req, sock, head);
 });

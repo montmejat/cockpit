@@ -24,7 +24,10 @@ export async function loadMrs(base: string, project: string, fresh = false) {
   const x = mrsOf(base, project);
   if (x.loading) return;
   x.loading = true;
-  try { x.t = await api.get<Tracker>(base + "api/mrs" + (fresh ? "?fresh=1" : "")); }
+  // The server gives up on the forge after 30 s; a request that never comes back (it once waited
+  // for a free connection for good) mustn't leave the list spinning and skipping its refreshes.
+  const late = new Promise<never>((_, fail) => setTimeout(() => fail(new Error("no answer from cockpit's server")), 60_000));
+  try { x.t = await Promise.race([api.get<Tracker>(base + "api/mrs" + (fresh ? "?fresh=1" : "")), late]); }
   catch (e) { x.t = { forge: null, me: null, list: x.t?.list ?? [], error: String(e), at: Date.now() }; }
   finally { x.loading = false; }
 }

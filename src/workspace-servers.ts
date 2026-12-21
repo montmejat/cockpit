@@ -15,6 +15,7 @@ import { connect, createServer as netServer } from "node:net";
 import type { Duplex } from "node:stream";
 import { COCKPIT } from "./turns.ts";
 import type { Workspace } from "./workspace.ts";
+import type { Source } from "./live-mux.ts";
 
 type Child = { name: string; path: string; port: number; token: string; proc: ChildProcess; ready: Promise<void> };
 
@@ -110,6 +111,14 @@ export function createWorkspaceServers(ws: Workspace) {
       const end = () => { up.destroy(); sock.destroy(); };
       up.on("error", end); sock.on("error", end); up.on("close", end); sock.on("close", end);
       return true;
+    },
+    // A stream of a project's server, for the page's one live socket (live-mux.ts): its path
+    // under /p/<name>/, reached from here with the child's own token.
+    async source(path: string): Promise<Source | null> {
+      const r = route(path);
+      if (!r) return null;
+      await r.c.ready;
+      return { url: `ws://127.0.0.1:${r.c.port}${r.path}`, headers: { cookie: `cockpit-${r.c.port}=${r.c.token}`, origin: `http://127.0.0.1:${r.c.port}` } };
     },
     // A project added to the workspace while the window is open.
     add(name: string, path: string) { if (!children.has(name)) void start(name, path); },

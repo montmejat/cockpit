@@ -33,6 +33,7 @@ import { listPatch, type ListPatch } from "./listpatch.ts";
 import { detectLang } from "./indexer.ts";
 import { asset, events, gatedServer, json, post, q, WEB, wsEvents, type Handler, type Subscribe } from "./http.ts";
 import { search } from "./search.ts";
+import { muxSocket } from "./live-mux.ts";
 import { createLsp } from "./lsp.ts";
 import { itemsIn, testsOf } from "./tests-of.ts";
 import { createReviewState } from "./review-state.ts";
@@ -506,6 +507,8 @@ const server = gatedServer(auth, async (req, res, url) => {
   const stream = streams[url.pathname];
   if (stream) return wss.handleUpgrade(req, sock, head, (ws) => wsEvents(ws, ...stream()));
   if (!["/api/term/ws", "/api/lsp"].includes(url.pathname)) { sock.destroy(); return; }
+  // All of the page's streams on one socket (live-mux.ts); a stream on its own path still works.
+  if (url.pathname === "/api/live") return wss.handleUpgrade(req, sock, head, (ws) => muxSocket(ws, (path) => streams[path] ? { local: streams[path]() } : null));
   wss.handleUpgrade(req, sock, head, (ws) => url.pathname === "/api/lsp" ? lsp.attach(ws, url.searchParams.get("lang") ?? "") : terms.attach(ws, url.searchParams.get("id") ?? ""));
 });
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => { terms.closeAll(); chat.close(); findings.stop(); lsp.killAll(); process.exit(0); });
